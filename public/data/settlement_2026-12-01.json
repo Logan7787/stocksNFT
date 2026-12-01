@@ -2,9 +2,9 @@
   "date": "2026-12-01",
   "expiryDate": "2026-12-08",
   "spotPrice": 25893.25,
-  "spotChange": -257.3,
-  "spotChangePercent": -0.98,
-  "previousClose": 26150.55,
+  "spotChange": 0.0,
+  "spotChangePercent": 0.0,
+  "previousClose": 25893.25,
   "atmStrike": 25900,
   "formulaAtmStrike": 26000,
   "minAvg": 214.1,
@@ -3494,5 +3494,5 @@
       "isMinPutPremium": false
     }
   ],
-  "timestamp": "2026-12-01T22:05:55.334282"
+  "timestamp": "2026-12-01T22:10:20.916727"
 }
