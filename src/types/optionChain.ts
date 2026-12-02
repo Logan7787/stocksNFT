@@ -92,11 +92,25 @@ export interface BreakEvenInfo {
   putLow: number;
 }
 
+export interface FormulaAtmCandidate {
+  strike: number;
+  callClose: number;
+  putClose: number;
+  signedDiff: number; // callClose - putClose (shows + or - direction)
+  absDiff: number;    // |callClose - putClose|
+  isWithin25: boolean;
+  isBaseAtm: boolean;
+  isSelected: boolean;
+}
+
 export interface BreakLevelsInfo {
   formulaAtmStrike: number;
+  baseAtmStrike?: number;
+  usedFallback?: boolean;
   atmCallClose: number;
   atmPutClose: number;
   atmDiff: number;
+  candidates?: FormulaAtmCandidate[];
   breakDown: {
     value: number;
     callStrike: number;

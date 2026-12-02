@@ -257,9 +257,17 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
 
   // Calculate or retrieve formula Break Up, Break Down, Break Even & ATM levels
   const breakLevels: BreakLevelsInfo | null = useMemo(() => {
-    if (dataResult?.breakLevels && dataResult.breakLevels.breakEven) return dataResult.breakLevels;
     if (dataResult?.rows && dataResult.rows.length > 0) {
-      return calculateBreakLevels(dataResult.rows, dataResult.spotPrice);
+      const computed = calculateBreakLevels(dataResult.rows, dataResult.spotPrice);
+      if (dataResult.breakLevels && dataResult.breakLevels.breakEven) {
+        return {
+          ...dataResult.breakLevels,
+          baseAtmStrike: dataResult.breakLevels.baseAtmStrike ?? computed?.baseAtmStrike,
+          candidates: dataResult.breakLevels.candidates ?? computed?.candidates,
+          usedFallback: dataResult.breakLevels.usedFallback ?? computed?.usedFallback,
+        };
+      }
+      return computed;
     }
     return dataResult?.breakLevels || null;
   }, [dataResult]);
@@ -747,146 +755,28 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
         </div>
       </div>
 
-      {/* Break Up & Break Down Analysis Cards */}
+      {/* Break Up, Break Down, Break Even & Formula ATM Explanation Cards */}
       {breakLevels && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* 1. Break Up Card (BU) */}
-          <div className="relative overflow-hidden bg-linear-to-br from-emerald-500/10 via-emerald-500/5 to-teal-500/10 dark:from-emerald-950/40 dark:via-slate-900/90 dark:to-teal-950/30 border-2 border-emerald-500/30 dark:border-emerald-500/40 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-emerald-500/60">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-xs">
-                  <ArrowUpRight className="w-5 h-5 stroke-[2.5]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                      Break Up Value
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-emerald-500 text-slate-950 uppercase tracking-widest shadow-xs">
-                      BU
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                    ITM Call + ITM Put Average
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Main Value Display */}
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-black font-mono tracking-tight text-emerald-600 dark:text-emerald-400">
-                {breakLevels.breakUp.value.toFixed(2)}
-              </span>
-              <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                pts
-              </span>
-            </div>
-
-            {/* Formula Breakdown Details */}
-            <div className="mt-3 pt-3 border-t border-emerald-500/20 dark:border-emerald-500/20 space-y-1.5 font-mono text-[11px]">
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  ATM - 100 CE ({breakLevels.breakUp.callStrike}):
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  ₹{breakLevels.breakUp.callClose.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
-                  ATM + 100 PE ({breakLevels.breakUp.putStrike}):
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  ₹{breakLevels.breakUp.putClose.toFixed(2)}
-                </span>
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 pt-1 text-right italic">
-                Formula: ({breakLevels.breakUp.callClose.toFixed(2)} + {breakLevels.breakUp.putClose.toFixed(2)}) / 2 = {breakLevels.breakUp.value.toFixed(2)}
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Break Down Card (BD) */}
-          <div className="relative overflow-hidden bg-linear-to-br from-rose-500/10 via-rose-500/5 to-amber-500/10 dark:from-rose-950/40 dark:via-slate-900/90 dark:to-red-950/30 border-2 border-rose-500/30 dark:border-rose-500/40 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-rose-500/60">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-xs">
-                  <ArrowDownRight className="w-5 h-5 stroke-[2.5]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                      Break Down Value
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-rose-500 text-white uppercase tracking-widest shadow-xs">
-                      BD
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                    OTM Call + OTM Put Average
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Main Value Display */}
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-black font-mono tracking-tight text-rose-600 dark:text-rose-400">
-                {breakLevels.breakDown.value.toFixed(2)}
-              </span>
-              <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                pts
-              </span>
-            </div>
-
-            {/* Formula Breakdown Details */}
-            <div className="mt-3 pt-3 border-t border-rose-500/20 dark:border-rose-500/20 space-y-1.5 font-mono text-[11px]">
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                  ATM + 100 CE ({breakLevels.breakDown.callStrike}):
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  ₹{breakLevels.breakDown.callClose.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                  ATM - 100 PE ({breakLevels.breakDown.putStrike}):
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  ₹{breakLevels.breakDown.putClose.toFixed(2)}
-                </span>
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 pt-1 text-right italic">
-                Formula: ({breakLevels.breakDown.callClose.toFixed(2)} + {breakLevels.breakDown.putClose.toFixed(2)}) / 2 = {breakLevels.breakDown.value.toFixed(2)}
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Break Even Card (BE) */}
-          {breakLevels.breakEven ? (
-            <div className="relative overflow-hidden bg-linear-to-br from-indigo-500/10 via-indigo-500/5 to-purple-500/10 dark:from-indigo-950/40 dark:via-slate-900/90 dark:to-purple-950/30 border-2 border-indigo-500/30 dark:border-indigo-500/40 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-indigo-500/60">
+          <div className="relative overflow-hidden bg-linear-to-br from-emerald-500/10 via-emerald-500/5 to-teal-500/10 dark:from-emerald-950/40 dark:via-slate-900/90 dark:to-teal-950/30 border-2 border-emerald-500/30 dark:border-emerald-500/40 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-emerald-500/60 flex flex-col justify-between">
+            <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 shadow-xs">
-                    <Scale className="w-5 h-5 stroke-[2.5]" />
+                  <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-xs">
+                    <ArrowUpRight className="w-5 h-5 stroke-[2.5]" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                        Break Even Value
+                      <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                        Break Up Value
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-indigo-500 text-white uppercase tracking-widest shadow-xs">
-                        BE
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-emerald-500 text-slate-950 uppercase tracking-widest shadow-xs">
+                        BU
                       </span>
                     </div>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                      ATM (Max High + Min Low) / 2
+                      ITM Call + ITM Put Average
                     </span>
                   </div>
                 </div>
@@ -894,36 +784,179 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
 
               {/* Main Value Display */}
               <div className="mt-3 flex items-baseline gap-2">
-                <span className="text-3xl font-black font-mono tracking-tight text-indigo-600 dark:text-indigo-400">
-                  {breakLevels.breakEven.value.toFixed(2)}
+                <span className="text-3xl font-black font-mono tracking-tight text-emerald-600 dark:text-emerald-400">
+                  {breakLevels.breakUp.value.toFixed(2)}
                 </span>
                 <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
                   pts
                 </span>
               </div>
+            </div>
 
-              {/* Formula Breakdown Details */}
-              <div className="mt-3 pt-3 border-t border-indigo-500/20 dark:border-indigo-500/20 space-y-1.5 font-mono text-[11px]">
+            {/* Formula Breakdown & Explanation */}
+            <div className="mt-3 pt-3 border-t border-emerald-500/20 dark:border-emerald-500/20 space-y-2 font-mono text-[11px]">
+              <div className="bg-emerald-500/10 dark:bg-emerald-950/40 border border-emerald-500/20 rounded-lg px-2.5 py-1.5 text-[10px] text-emerald-900 dark:text-emerald-200 leading-relaxed">
+                <span className="font-black uppercase">How to Calculate:</span> Take <strong>Formula ATM ({breakLevels.formulaAtmStrike})</strong>, go 100 pts below for ITM Call &amp; 100 pts above for ITM Put, then average both.
+              </div>
+              <div className="space-y-1">
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                   <span className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                    Max High ({breakLevels.breakEven.highestSource}):
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    ATM - 100 CE ({breakLevels.breakUp.callStrike}):
                   </span>
                   <span className="font-bold text-slate-900 dark:text-white">
-                    ₹{breakLevels.breakEven.highestValue.toFixed(2)}
+                    ₹{breakLevels.breakUp.callClose.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                   <span className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
-                    Min Low ({breakLevels.breakEven.lowestSource}):
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+                    ATM + 100 PE ({breakLevels.breakUp.putStrike}):
                   </span>
                   <span className="font-bold text-slate-900 dark:text-white">
-                    ₹{breakLevels.breakEven.lowestValue.toFixed(2)}
+                    ₹{breakLevels.breakUp.putClose.toFixed(2)}
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 pt-1 text-right italic">
-                  Formula: ({breakLevels.breakEven.highestValue.toFixed(2)} + {breakLevels.breakEven.lowestValue.toFixed(2)}) / 2 = {breakLevels.breakEven.value.toFixed(2)}
+              </div>
+              <div className="text-[10px] text-slate-600 dark:text-slate-300 pt-1 border-t border-emerald-500/15 font-bold text-right">
+                ({breakLevels.breakUp.callClose.toFixed(2)} + {breakLevels.breakUp.putClose.toFixed(2)}) ÷ 2 = <span className="text-emerald-600 dark:text-emerald-400">{breakLevels.breakUp.value.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Break Down Card (BD) */}
+          <div className="relative overflow-hidden bg-linear-to-br from-rose-500/10 via-rose-500/5 to-amber-500/10 dark:from-rose-950/40 dark:via-slate-900/90 dark:to-red-950/30 border-2 border-rose-500/30 dark:border-rose-500/40 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-rose-500/60 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-xs">
+                    <ArrowDownRight className="w-5 h-5 stroke-[2.5]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                        Break Down Value
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-rose-500 text-white uppercase tracking-widest shadow-xs">
+                        BD
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                      OTM Call + OTM Put Average
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Value Display */}
+              <div className="mt-3 flex items-baseline gap-2">
+                <span className="text-3xl font-black font-mono tracking-tight text-rose-600 dark:text-rose-400">
+                  {breakLevels.breakDown.value.toFixed(2)}
+                </span>
+                <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+                  pts
+                </span>
+              </div>
+            </div>
+
+            {/* Formula Breakdown & Explanation */}
+            <div className="mt-3 pt-3 border-t border-rose-500/20 dark:border-rose-500/20 space-y-2 font-mono text-[11px]">
+              <div className="bg-rose-500/10 dark:bg-rose-950/40 border border-rose-500/20 rounded-lg px-2.5 py-1.5 text-[10px] text-rose-900 dark:text-rose-200 leading-relaxed">
+                <span className="font-black uppercase">How to Calculate:</span> From <strong>Formula ATM ({breakLevels.formulaAtmStrike})</strong>, go 100 pts above for OTM Call &amp; 100 pts below for OTM Put, then average both.
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                  <span className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                    ATM + 100 CE ({breakLevels.breakDown.callStrike}):
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    ₹{breakLevels.breakDown.callClose.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                  <span className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    ATM - 100 PE ({breakLevels.breakDown.putStrike}):
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    ₹{breakLevels.breakDown.putClose.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+              <div className="text-[10px] text-slate-600 dark:text-slate-300 pt-1 border-t border-rose-500/15 font-bold text-right">
+                ({breakLevels.breakDown.callClose.toFixed(2)} + {breakLevels.breakDown.putClose.toFixed(2)}) ÷ 2 = <span className="text-rose-600 dark:text-rose-400">{breakLevels.breakDown.value.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Break Even Card (BE) */}
+          {breakLevels.breakEven ? (
+            <div className="relative overflow-hidden bg-linear-to-br from-indigo-500/10 via-indigo-500/5 to-purple-500/10 dark:from-indigo-950/40 dark:via-slate-900/90 dark:to-purple-950/30 border-2 border-indigo-500/30 dark:border-indigo-500/40 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-indigo-500/60 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 shadow-xs">
+                      <Scale className="w-5 h-5 stroke-[2.5]" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                          Break Even Value
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-indigo-500 text-white uppercase tracking-widest shadow-xs">
+                          BE
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                        ATM (Max High + Min Low) / 2
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Main Value Display */}
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="text-3xl font-black font-mono tracking-tight text-indigo-600 dark:text-indigo-400">
+                    {breakLevels.breakEven.value.toFixed(2)}
+                  </span>
+                  <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+                    pts
+                  </span>
+                </div>
+              </div>
+
+              {/* Formula Breakdown & Explanation */}
+              <div className="mt-3 pt-3 border-t border-indigo-500/20 dark:border-indigo-500/20 space-y-2 font-mono text-[11px]">
+                <div className="bg-indigo-500/10 dark:bg-indigo-950/40 border border-indigo-500/20 rounded-lg px-2.5 py-1.5 text-[10px] text-indigo-900 dark:text-indigo-200 leading-relaxed">
+                  <span className="font-black uppercase">How to Calculate:</span> At <strong>Formula ATM ({breakLevels.formulaAtmStrike})</strong>, compare CE High/Low &amp; PE High/Low (4 prices). Average the Highest &amp; Lowest.
+                  <div className="mt-1 grid grid-cols-2 gap-x-2 text-[9.5px] text-slate-600 dark:text-slate-300">
+                    <span>CE H/L: {breakLevels.breakEven.callHigh.toFixed(1)} / {breakLevels.breakEven.callLow.toFixed(1)}</span>
+                    <span>PE H/L: {breakLevels.breakEven.putHigh.toFixed(1)} / {breakLevels.breakEven.putLow.toFixed(1)}</span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <span className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                      Max High ({breakLevels.breakEven.highestSource}):
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ₹{breakLevels.breakEven.highestValue.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <span className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
+                      Min Low ({breakLevels.breakEven.lowestSource}):
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ₹{breakLevels.breakEven.lowestValue.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-300 pt-1 border-t border-indigo-500/15 font-bold text-right">
+                  ({breakLevels.breakEven.highestValue.toFixed(2)} + {breakLevels.breakEven.lowestValue.toFixed(2)}) ÷ 2 = <span className="text-indigo-600 dark:text-indigo-400">{breakLevels.breakEven.value.toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -933,61 +966,131 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
             </div>
           )}
 
-          {/* 4. Formula ATM Strike Selection Card */}
-          <div className="relative overflow-hidden bg-linear-to-br from-amber-500/10 via-amber-500/5 to-cyan-500/10 dark:from-amber-950/40 dark:via-slate-900/90 dark:to-cyan-950/30 border-2 border-amber-500/30 dark:border-amber-500/40 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-amber-500/60">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-xs">
-                  <Target className="w-5 h-5 stroke-[2.5]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                      Formula ATM Strike
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-400 text-slate-950 uppercase tracking-widest shadow-xs">
-                      ATM
+          {/* 4. Formula ATM Strike Selection Card + Detailed ±25 Explanation */}
+          <div className="relative overflow-hidden bg-linear-to-br from-amber-500/10 via-amber-500/5 to-cyan-500/10 dark:from-amber-950/40 dark:via-slate-900/90 dark:to-cyan-950/30 border-2 border-amber-500/40 dark:border-amber-500/50 rounded-2xl p-4 shadow-lg backdrop-blur-sm transition-all hover:border-amber-500/70 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-xs">
+                    <Target className="w-5 h-5 stroke-[2.5]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                        Formula ATM Strike
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-amber-400 text-slate-950 uppercase tracking-widest shadow-xs">
+                        ATM
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                      Difference (Call − Put) within ±25 pts
                     </span>
                   </div>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                    |Call Close - Put Close| ≤ 25 pts
-                  </span>
                 </div>
               </div>
-            </div>
 
-            {/* Main Strike Display */}
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-black font-mono tracking-tight text-amber-500 dark:text-amber-400">
-                {breakLevels.formulaAtmStrike}
-              </span>
-              <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                (Spread: {breakLevels.atmDiff.toFixed(2)} pts)
-              </span>
-            </div>
-
-            {/* ATM Breakdown Details */}
-            <div className="mt-3 pt-3 border-t border-amber-500/20 dark:border-amber-500/20 space-y-1.5 font-mono text-[11px]">
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
-                  Call Close:
+              {/* Main Strike Display */}
+              <div className="mt-3 flex items-baseline gap-2 flex-wrap">
+                <span className="text-3xl font-black font-mono tracking-tight text-amber-600 dark:text-amber-400">
+                  {breakLevels.formulaAtmStrike}
                 </span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  ₹{breakLevels.atmCallClose.toFixed(2)}
+                <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  (Spread: {breakLevels.atmDiff.toFixed(2)} pts)
                 </span>
               </div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
-                  Put Close:
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  ₹{breakLevels.atmPutClose.toFixed(2)}
-                </span>
+            </div>
+
+            {/* Step-by-Step ±25 & Candidate Strike Explanation */}
+            <div className="mt-3 pt-3 border-t border-amber-500/20 dark:border-amber-500/20 space-y-2 font-mono text-[10.5px]">
+              {/* Plain-English Rule Box for Formula ATM & ±25 */}
+              <div className="bg-amber-500/10 dark:bg-amber-950/40 border border-amber-500/25 rounded-lg p-2 space-y-1 text-slate-700 dark:text-slate-200 leading-snug">
+                <div className="font-black text-amber-800 dark:text-amber-300 uppercase text-[10px]">
+                  How Formula ATM &amp; ±25 Works:
+                </div>
+                <div className="text-[10px]">
+                  1. <strong>Spot ATM:</strong> Spot ({dataResult?.spotPrice.toFixed(0) ?? '-'}) → Nearest <strong>{breakLevels.baseAtmStrike ?? atmStrike}</strong>.
+                </div>
+                <div className="text-[10px]">
+                  2. <strong>Check ±25 Rule:</strong> Subtract <strong>Call Close − Put Close</strong> for strikes near Spot ATM (±50). Result must be between <strong>-25 to +25 pts</strong>.
+                </div>
+                <div className="text-[10px]">
+                  3. <strong>Pick Winner:</strong> Strike closest to <strong>0</strong> difference{breakLevels.usedFallback ? ' (fallback: lowest gap)' : ''}.
+                </div>
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 pt-1 text-right italic">
-                Difference: |{breakLevels.atmCallClose.toFixed(2)} - {breakLevels.atmPutClose.toFixed(2)}| = {breakLevels.atmDiff.toFixed(2)} pts (Target &lt; 25)
+
+              {/* Live Comparison of Checked Candidate Strikes */}
+              {breakLevels.candidates && breakLevels.candidates.length > 0 ? (
+                <div className="space-y-1">
+                  <div className="text-[9.5px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Scanned Strikes (Call − Put = Gap):
+                  </div>
+                  {breakLevels.candidates.map((cand) => {
+                    const signedText = `${cand.signedDiff >= 0 ? '+' : ''}${cand.signedDiff.toFixed(2)}`;
+                    return (
+                      <div
+                        key={cand.strike}
+                        className={`flex items-center justify-between px-2 py-1 rounded-md border text-[10px] ${
+                          cand.isSelected
+                            ? 'bg-amber-400/25 border-amber-500/60 text-slate-950 dark:text-white font-black shadow-xs'
+                            : 'bg-white/60 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <span>{cand.strike}</span>
+                          {cand.isBaseAtm && (
+                            <span className="text-[8.5px] px-1 py-0.2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded font-bold">
+                              Spot
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[9.5px] tabular-nums">
+                          {cand.callClose.toFixed(1)}−{cand.putClose.toFixed(1)} = <strong>{signedText}</strong>
+                        </span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded font-black ${
+                            cand.isSelected
+                              ? 'bg-amber-500 text-slate-950'
+                              : cand.isWithin25
+                              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {cand.isSelected
+                            ? '✓ ATM'
+                            : cand.isWithin25
+                            ? '✓ ±25'
+                            : '✗ >25'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <span className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
+                      Call Close:
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ₹{breakLevels.atmCallClose.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <span className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
+                      Put Close:
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ₹{breakLevels.atmPutClose.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="text-[10px] text-slate-600 dark:text-slate-300 pt-1 border-t border-amber-500/15 font-bold text-right">
+                |{breakLevels.atmCallClose.toFixed(2)} − {breakLevels.atmPutClose.toFixed(2)}| = <span className="text-amber-600 dark:text-amber-400">{breakLevels.atmDiff.toFixed(2)} pts</span> (Within ±25)
               </div>
             </div>
           </div>

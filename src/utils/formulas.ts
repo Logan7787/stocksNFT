@@ -1,4 +1,4 @@
-import type { RawOptionData, ProcessedOptionRow, MarketMetrics, BreakLevelsInfo } from '../types/optionChain';
+import type { RawOptionData, ProcessedOptionRow, MarketMetrics, BreakLevelsInfo, FormulaAtmCandidate } from '../types/optionChain';
 
 /**
  * Custom Mathematical Formulas for NIFTY 50 Option Chain:
@@ -53,7 +53,7 @@ export function processRawOptionRow(raw: RawOptionData, prevRow?: ProcessedOptio
 
   return {
     strike: raw.strike,
-    
+
     // CALL Section
     call_volume: Math.round(raw.call_volume),
     call_premium: callPremium,
@@ -147,14 +147,14 @@ export function applyConditionalHighlights(
 
   // 4. Find Top 2 Highest Call Volumes and Top 2 Highest Put Volumes
   const sortedByCallVol = [...rows].sort((a, b) => b.call_volume - a.call_volume);
-  const top2CallVolThreshold = sortedByCallVol.length >= 2 
-    ? sortedByCallVol[1].call_volume 
+  const top2CallVolThreshold = sortedByCallVol.length >= 2
+    ? sortedByCallVol[1].call_volume
     : (sortedByCallVol[0]?.call_volume ?? 0);
   const topCallStrikes = sortedByCallVol.slice(0, 2).map(r => r.strike);
 
   const sortedByPutVol = [...rows].sort((a, b) => b.put_volume - a.put_volume);
-  const top2PutVolThreshold = sortedByPutVol.length >= 2 
-    ? sortedByPutVol[1].put_volume 
+  const top2PutVolThreshold = sortedByPutVol.length >= 2
+    ? sortedByPutVol[1].put_volume
     : (sortedByPutVol[0]?.put_volume ?? 0);
   const topPutStrikes = sortedByPutVol.slice(0, 2).map(r => r.strike);
 
@@ -249,12 +249,12 @@ export function generateBaseNiftyOptionData(spotPrice = 22620.45): RawOptionData
 
   return strikes.map((strike) => {
     const moneyness = strike - spotPrice; // positive = OTM for call, ITM for put
-    
+
     // Realistic Call pricing (Black-Scholes approximation / realistic curve)
     const callIntrinsic = Math.max(0, spotPrice - strike);
     const callTimeValue = Math.max(8, 280 * Math.exp(-Math.pow(moneyness / 420, 2)));
     const callClose = Math.max(0.5, callIntrinsic + callTimeValue);
-    
+
     // Realistic Put pricing
     const putIntrinsic = Math.max(0, strike - spotPrice);
     const putTimeValue = Math.max(8, 280 * Math.exp(-Math.pow(moneyness / 420, 2)));
@@ -391,6 +391,27 @@ export function calculateBreakLevels(
   const atmCallClose = round2(getCallVal(bestRow));
   const atmPutClose = round2(getPutVal(bestRow));
   const atmDiff = round2(minDiff);
+  const usedFallback = qualifying.length === 0;
+
+  // Build candidate strike breakdown so the UI cards can explain step-by-step how Formula ATM & ±25 were calculated
+  const candidateBreakdown: FormulaAtmCandidate[] = [...candidates]
+    .sort((a, b) => a.strike - b.strike)
+    .map((r) => {
+      const cVal = round2(getCallVal(r));
+      const pVal = round2(getPutVal(r));
+      const signedDiff = round2(cVal - pVal);
+      const absDiff = round2(Math.abs(signedDiff));
+      return {
+        strike: r.strike,
+        callClose: cVal,
+        putClose: pVal,
+        signedDiff,
+        absDiff,
+        isWithin25: absDiff <= 25,
+        isBaseAtm: r.strike === baseAtmStrike,
+        isSelected: r.strike === formulaAtmStrike,
+      };
+    });
 
   // Reference strikes: ATM + 100 and ATM - 100
   const plus100Strike = formulaAtmStrike + 100;
@@ -438,9 +459,12 @@ export function calculateBreakLevels(
 
   return {
     formulaAtmStrike,
+    baseAtmStrike,
+    usedFallback,
     atmCallClose,
     atmPutClose,
     atmDiff,
+    candidates: candidateBreakdown,
     breakDown: {
       value: breakDownValue,
       callStrike: plus100Strike,
@@ -474,7 +498,7 @@ export function calculateBreakLevels(
  * Annotates rows with tags indicating their role in Break Up / Break Down calculations
  */
 export function tagBreakLevelStrikes(
-  rows: ProcessedOptionRow[], 
+  rows: ProcessedOptionRow[],
   breakLevels: BreakLevelsInfo | null
 ): ProcessedOptionRow[] {
   if (!breakLevels) return rows;
