@@ -62,16 +62,23 @@ body {
     margin: 3mm 4mm;
   }
 
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    forced-color-adjust: none !important;
+  }
+
   html,
   body {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a;
+    color-scheme: light !important;
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 
   /* Hide application navigation, header, toasts, and buttons */
@@ -128,7 +135,6 @@ body {
   }
 
   th {
-    color: #000000 !important;
     border: 1.5px solid #475569 !important;
     text-align: center;
     box-sizing: border-box;
@@ -136,16 +142,14 @@ body {
 
   td {
     border: 1px solid #64748b !important;
-    color: #000000 !important;
     white-space: nowrap !important;
     box-sizing: border-box;
   }
 
-  /* Highlight Center Strike Column with Distinct Borders & Background */
+  /* Highlight Center Strike Column with Distinct Borders (preserve exact ATM / Formula ATM colors) */
   td.strike-cell {
     border-left: 2px solid #000000 !important;
     border-right: 2px solid #000000 !important;
-    background-color: #f8fafc !important;
   }
 
   th.super-header {
