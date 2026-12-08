@@ -383,14 +383,32 @@ def git_auto_push(date_str):
     print("\n[Git Auto-Push] Checking git status and preparing push...")
     import subprocess
     try:
-        # 1. First pull latest remote commits to prevent 'fetch first' push rejection
+        # 0. Guard against any prior stuck rebase/detached HEAD so commits always land on main
+        if os.path.exists('.git/rebase-merge') or os.path.exists('.git/rebase-apply'):
+            print("[Git Auto-Push] Recovering from incomplete git rebase...")
+            subprocess.run(['git', 'rebase', '--abort'], check=False)
+        subprocess.run(['git', 'checkout', 'main'], check=False)
+
+        # 1. First pull latest remote commits cleanly
         print("[Git Auto-Push] Fetching and syncing latest remote state from origin main...")
-        subprocess.run(['git', 'pull', '--rebase', '--autostash', 'origin', 'main'], check=False)
+        pull_res = subprocess.run(['git', 'pull', '--rebase', '--autostash', 'origin', 'main'], capture_output=True, text=True)
+        if pull_res.returncode != 0:
+            print(f"[Git Auto-Push] Rebase conflict detected, resetting rebase state safely...")
+            subprocess.run(['git', 'rebase', '--abort'], check=False)
+            subprocess.run(['git', 'pull', '--no-rebase', '-X', 'theirs', 'origin', 'main'], check=False)
 
         # 2. Stage updated settlement files
         subprocess.run(['git', 'add', 'public/data/', 'src/data/'], check=True)
         diff_res = subprocess.run(['git', 'diff', '--staged', '--name-only'], capture_output=True, text=True, check=True)
         if not diff_res.stdout.strip():
+            # Still check if local main is ahead of origin/main and needs pushing
+            ahead_res = subprocess.run(['git', 'rev-list', '--count', 'origin/main..main'], capture_output=True, text=True)
+            if ahead_res.returncode == 0 and int(ahead_res.stdout.strip() or '0') > 0:
+                print("[Git Auto-Push] Local commits ahead of origin/main; pushing now...")
+                push_res = subprocess.run(['git', 'push', 'origin', 'main'], capture_output=True, text=True)
+                if push_res.returncode == 0:
+                    print("[Git Auto-Push] SUCCESS: Pushed to GitHub! Vercel is now deploying automatically.")
+                    return True
             print("[Git Auto-Push] No staged changes. Everything already up to date on GitHub!")
             return True
 
@@ -399,7 +417,10 @@ def git_auto_push(date_str):
         subprocess.run(['git', 'commit', '-m', commit_msg], check=True)
 
         # 3. Pull rebase once more in case another commit arrived while processing
-        subprocess.run(['git', 'pull', '--rebase', 'origin', 'main'], check=False)
+        retry_pull = subprocess.run(['git', 'pull', '--rebase', 'origin', 'main'], capture_output=True, text=True)
+        if retry_pull.returncode != 0:
+            subprocess.run(['git', 'rebase', '--abort'], check=False)
+            subprocess.run(['git', 'pull', '--no-rebase', '-X', 'ours', 'origin', 'main'], check=False)
 
         # 4. Push to origin main
         print("[Git Auto-Push] Pushing to origin main...")
@@ -449,16 +470,34 @@ def main():
     processed_rows, atm_strike, formula_atm, min_avg = compute_institutional_formulas(raw_rows, spot_price)
     print(f"Processed {len(processed_rows)} strikes! Spot: {spot_price}, ATM: {atm_strike}, Formula ATM: {formula_atm}, Lowest AVG: {min_avg}")
 
-    # Dynamic Spot change calculation from previous settlement
+    # Dynamic Spot change calculation from previous settlement (scans dated files before date_str)
     prev_close = 0.0
     if os.path.exists('public/data/latest_settlement.json'):
         try:
             with open('public/data/latest_settlement.json', 'r', encoding='utf-8') as f:
                 prev_data = json.load(f)
-                if prev_data and prev_data.get('date') != date_str and prev_data.get('spotPrice'):
+                if prev_data and prev_data.get('date') and prev_data.get('date') < date_str and prev_data.get('spotPrice'):
                     prev_close = float(prev_data['spotPrice'])
         except Exception as e:
             print(f"Notice reading previous settlement file: {e}")
+
+    if prev_close <= 0 and os.path.isdir('public/data'):
+        try:
+            prior_files = sorted(
+                [fn for fn in os.listdir('public/data') if fn.startswith('settlement_') and fn.endswith('.json') and fn[11:21] < date_str],
+                reverse=True
+            )
+            for fn in prior_files:
+                try:
+                    with open(os.path.join('public/data', fn), 'r', encoding='utf-8') as f:
+                        pdata = json.load(f)
+                        if pdata and pdata.get('spotPrice'):
+                            prev_close = float(pdata['spotPrice'])
+                            break
+                except Exception:
+                    continue
+        except Exception as e:
+            print(f"Notice scanning prior settlement files: {e}")
 
     if prev_close > 0:
         spot_change = round(spot_price - prev_close, 2)

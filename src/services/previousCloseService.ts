@@ -128,7 +128,11 @@ import {
   RAW_MARKET_CLOSE_2026_11_18,
   VERIFIED_MARKET_CLOSE_2026_11_18,
   RAW_MARKET_CLOSE_2026_11_23,
-  VERIFIED_MARKET_CLOSE_2026_11_23
+  VERIFIED_MARKET_CLOSE_2026_11_23,
+  RAW_MARKET_CLOSE_2026_12_04,
+  VERIFIED_MARKET_CLOSE_2026_12_04,
+  RAW_MARKET_CLOSE_2026_12_07,
+  VERIFIED_MARKET_CLOSE_2026_12_07
 } from '../data/verifiedMarketData';
 export {
   RAW_MARKET_CLOSE_2026_10_28,
@@ -156,7 +160,11 @@ export {
   RAW_MARKET_CLOSE_2026_11_18,
   VERIFIED_MARKET_CLOSE_2026_11_18,
   RAW_MARKET_CLOSE_2026_11_23,
-  VERIFIED_MARKET_CLOSE_2026_11_23
+  VERIFIED_MARKET_CLOSE_2026_11_23,
+  RAW_MARKET_CLOSE_2026_12_04,
+  VERIFIED_MARKET_CLOSE_2026_12_04,
+  RAW_MARKET_CLOSE_2026_12_07,
+  VERIFIED_MARKET_CLOSE_2026_12_07
 };
 
 /**
@@ -531,14 +539,16 @@ export async function getPreviousCloseOptionChain(
       : isNaturalPost830;
 
   // 0. Live Vercel Serverless Settlement API & Cached JSON Files
-  try {
-    const urls = [
-      `/data/settlement_${effectiveDate}.json`,
-      `/data/latest_settlement.json`,
-      `/api/settlement?date=${effectiveDate}`
-    ];
-    for (const u of urls) {
-      const cacheBuster = `?t=${Date.now()}`;
+  // Priority: exact dated JSON -> exact-date latest_settlement.json -> live /api/settlement -> stale latest_settlement fallback
+  let staleLatestPayload: any = null;
+  const urls = [
+    `/data/settlement_${effectiveDate}.json`,
+    `/data/latest_settlement.json`,
+    `/api/settlement?date=${effectiveDate}`
+  ];
+  for (const u of urls) {
+    try {
+      const cacheBuster = `${u.includes('?') ? '&' : '?'}t=${Date.now()}`;
       const res = await fetch(`${u}${cacheBuster}`, {
         cache: 'no-store',
         headers: {
@@ -546,36 +556,101 @@ export async function getPreviousCloseOptionChain(
           'Pragma': 'no-cache',
         },
       });
-      if (res.ok) {
-        const payload = await res.json();
-        if (payload && (payload.date === effectiveDate || u.includes(effectiveDate) || u.includes('latest_settlement')) && Array.isArray(payload.rows) && payload.rows.length > 0) {
-          const spot = Number(payload.spotPrice) || referenceSpot || (effectiveDate >= '2026-11-23' ? 25349.65 : (effectiveDate >= '2026-11-18' ? 25227.95 : (effectiveDate >= '2026-11-17' ? 25387.40 : (effectiveDate >= '2026-11-16' ? 25291.10 : (effectiveDate >= '2026-11-12' ? 25299.35 : (effectiveDate >= '2026-11-11' ? 25255.05 : (effectiveDate >= '2026-11-09' ? 25044.65 : 24536.60)))))));
-          const spotChange = payload.spotChange !== undefined
-            ? Number(payload.spotChange)
-            : (spot === 25349.65 ? -450.95 : (spot === 25227.95 ? -159.45 : (spot === 25387.40 ? 96.30 : (spot === 25291.10 ? 146.80 : (spot === 25299.35 ? 44.30 : (spot === 25255.05 ? 210.40 : (spot === 25044.65 ? 58.25 : (spot === 24536.60 ? 576.00 : (spot === 23960.60 ? 149.75 : (spot === 23053.10 ? 116.35 : 0))))))))));
-          const spotChangePercent = payload.spotChangePercent !== undefined
-            ? Number(payload.spotChangePercent)
-            : (spot === 25349.65 ? -1.75 : (spot === 25227.95 ? -0.63 : (spot === 25387.40 ? 0.38 : (spot === 25291.10 ? 0.58 : (spot === 25299.35 ? 0.18 : (spot === 25255.05 ? 0.84 : (spot === 25044.65 ? 0.23 : (spot === 24536.60 ? 2.40 : (spot === 23960.60 ? 0.63 : (spot === 23053.10 ? 0.51 : 0))))))))));
-          const rowsToHighlight = payload.rows.map((r: any) => processRawOptionRow(r));
-          const { highlightedRows, metrics } = applyConditionalHighlights(rowsToHighlight, spot);
-          return buildCloseChainResult(
-            effectiveDate,
-            '20:30 Settlement (Auto-Synced)',
-            spot,
-            spotChange,
-            spotChangePercent,
-            highlightedRows,
-            metrics,
-            'database'
-          );
-        }
+      if (!res.ok) continue;
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('text/html')) continue;
+      const payload = await res.json();
+      if (!payload || !Array.isArray(payload.rows) || payload.rows.length === 0) continue;
+
+      const isExactMatch = payload.date === effectiveDate || u.includes(`settlement_${effectiveDate}`);
+      if (!isExactMatch && u.includes('latest_settlement')) {
+        // Save as fallback only if live API also has no data for effectiveDate
+        staleLatestPayload = payload;
+        continue;
       }
+
+      if (isExactMatch || (u.includes('/api/settlement') && payload.date === effectiveDate)) {
+        const spot = Number(payload.spotPrice) || referenceSpot || (effectiveDate >= '2026-12-07' ? 25921.20 : (effectiveDate >= '2026-12-04' ? 25698.90 : (effectiveDate >= '2026-11-23' ? 25349.65 : 25227.95)));
+        const spotChange = payload.spotChange !== undefined
+          ? Number(payload.spotChange)
+          : (spot === 25921.20 ? 222.30 : (spot === 25349.65 ? -450.95 : (spot === 25227.95 ? -159.45 : 0)));
+        const spotChangePercent = payload.spotChangePercent !== undefined
+          ? Number(payload.spotChangePercent)
+          : (spot === 25921.20 ? 0.87 : (spot === 25349.65 ? -1.75 : (spot === 25227.95 ? -0.63 : 0)));
+        const rowsToHighlight = payload.rows.map((r: any) => processRawOptionRow(r));
+        const { highlightedRows, metrics } = applyConditionalHighlights(rowsToHighlight, spot);
+        return buildCloseChainResult(
+          effectiveDate,
+          '20:30 Settlement (Auto-Synced)',
+          spot,
+          spotChange,
+          spotChangePercent,
+          highlightedRows,
+          metrics,
+          'database'
+        );
+      }
+    } catch (err) {
+      // Continue trying next endpoint even if one fails
     }
-  } catch (err) {
-    // Continue with static fallback
   }
 
-  // 1. Official Verified Dataset for 2026-11-23+ (NSE Derivatives Settlement Report)
+  // 1. Official Verified Dataset for 2026-12-07+ (NSE Derivatives Settlement Report)
+  // Spot: 25,921.20 (+222.30, +0.87%), Prev Close: 25,698.90, Expiry: 08-Dec-2026
+  if (effectiveDate >= '2026-12-07') {
+    const verifiedSpot = 25921.20;
+    const sourceRows = isSettled
+      ? VERIFIED_MARKET_CLOSE_2026_12_07
+      : RAW_MARKET_CLOSE_2026_12_07.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
+    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
+    return buildCloseChainResult(
+      effectiveDate,
+      isSettled ? '20:30 Settlement' : '15:30 Close',
+      verifiedSpot,
+      222.30,
+      0.87,
+      highlightedRows,
+      metrics,
+      'database'
+    );
+  }
+
+  if (staleLatestPayload && staleLatestPayload.date && staleLatestPayload.date >= '2026-12-04') {
+    const spot = Number(staleLatestPayload.spotPrice) || 25698.90;
+    const rowsToHighlight = staleLatestPayload.rows.map((r: any) => processRawOptionRow(r));
+    const { highlightedRows, metrics } = applyConditionalHighlights(rowsToHighlight, spot);
+    return buildCloseChainResult(
+      staleLatestPayload.date,
+      '20:30 Settlement (Latest Available)',
+      spot,
+      Number(staleLatestPayload.spotChange) || 0,
+      Number(staleLatestPayload.spotChangePercent) || 0,
+      highlightedRows,
+      metrics,
+      'database'
+    );
+  }
+
+  // 1a. Official Verified Dataset for 2026-12-04 (NSE Derivatives Settlement Report)
+  if (effectiveDate === '2026-12-04' || effectiveDate === '2026-12-05' || effectiveDate === '2026-12-06') {
+    const verifiedSpot = 25698.90;
+    const sourceRows = isSettled
+      ? VERIFIED_MARKET_CLOSE_2026_12_04
+      : RAW_MARKET_CLOSE_2026_12_04.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
+    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
+    return buildCloseChainResult(
+      effectiveDate,
+      isSettled ? '20:30 Settlement' : '15:30 Close',
+      verifiedSpot,
+      0,
+      0,
+      highlightedRows,
+      metrics,
+      'database'
+    );
+  }
+
+  // 1b. Official Verified Dataset for 2026-11-23+ (NSE Derivatives Settlement Report)
   // Spot: 25,349.65 (-450.95, -1.75%), Prev Close: 25,800.60, Expiry: 01-Dec-2026
   if (effectiveDate === '2026-11-23' || effectiveDate >= '2026-11-23') {
     const verifiedSpot = 25349.65;
