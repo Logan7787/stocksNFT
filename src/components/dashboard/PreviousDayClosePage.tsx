@@ -23,7 +23,8 @@ import {
   Type,
   RefreshCw,
   Zap,
-  UploadCloud
+  UploadCloud,
+  Palette
 } from 'lucide-react';
 import { ImportNseReportModal } from '../modals/ImportNseReportModal';
 import { NseDataRetrieveModal } from '../modals/NseDataRetrieveModal';
@@ -44,6 +45,7 @@ import { OptionChainMobileTable } from '../table/OptionChainMobileTable';
 import { HighlightLegend } from '../table/HighlightLegend';
 import { evaluateAllTradeSignals, getStoredTradeSettings } from '../../utils/tradeEngine';
 import { calculateBreakLevels } from '../../utils/formulas';
+import { loadColumnColors, saveColumnColors, type ColumnColorMap } from '../../utils/columnColors';
 import type { ProcessedOptionRow, MarketMetrics, TradeSettings, BreakLevelsInfo } from '../../types/optionChain';
 
 interface PreviousDayClosePageProps {
@@ -105,6 +107,14 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
     setTableFontSize(size);
     localStorage.setItem('nifty_prev_close_font_size', size);
   };
+
+  // User-chosen background & font colors per table column (saved in localStorage)
+  const [columnColors, setColumnColors] = useState<ColumnColorMap>(() => loadColumnColors());
+
+  const handleUpdateColumnColors = useCallback((next: ColumnColorMap) => {
+    setColumnColors(next);
+    saveColumnColors(next);
+  }, []);
 
   const showToast = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
     setToast(null);
@@ -573,6 +583,31 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
               >
                 {showHighLowCols ? 'Visible' : 'Hidden'}
               </button>
+            </div>
+
+            {/* Column Colors Status / Reset Pill */}
+            <div
+              className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-800 px-2.5 py-1 rounded-xl text-xs font-mono"
+              title="Click any column header (VOLUME, HIGH, LOW, PREMIUM, AVG, PREVIOUS CLOSE, CLOSE, LTP, STRIKE, ACTION) to choose its background & font color"
+            >
+              <Palette className="w-3.5 h-3.5 text-cyan-500" />
+              <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                {Object.keys(columnColors).length > 0
+                  ? `${Object.keys(columnColors).length} Cols Colored`
+                  : 'Click Header to Color'}
+              </span>
+              {Object.keys(columnColors).length > 0 && (
+                <button
+                  onClick={() => {
+                    handleUpdateColumnColors({});
+                    showToast('Reset all column colors to default', 'info');
+                  }}
+                  className="ml-0.5 px-1.5 py-0.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 text-[10px] font-black cursor-pointer transition-colors"
+                  title="Reset all column colors back to default"
+                >
+                  Reset
+                </button>
+              )}
             </div>
 
             <button
@@ -1241,6 +1276,8 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
               printAtmRangeOnly={true}
               showPreviousCloseColumn={true}
               showHighLowColumns={showHighLowCols}
+              columnColors={columnColors}
+              onChangeColumnColors={handleUpdateColumnColors}
             />
           </div>
 

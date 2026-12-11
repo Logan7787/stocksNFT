@@ -1,5 +1,11 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import type { ProcessedOptionRow } from '../../types/optionChain';
+import {
+  getColumnInlineStyle,
+  type ColumnColorMap,
+  type OptionColumnKey,
+} from '../../utils/columnColors';
+import { ColumnColorPopover } from './ColumnColorPopover';
 
 export type TableFontSize = 'normal' | 'large' | 'xlarge';
 
@@ -11,6 +17,8 @@ interface OptionChainDesktopTableProps {
   printAtmRangeOnly?: boolean;
   showPreviousCloseColumn?: boolean;
   showHighLowColumns?: boolean;
+  columnColors?: ColumnColorMap;
+  onChangeColumnColors?: (next: ColumnColorMap) => void;
 }
 
 // Memoized single row component to ensure zero-lag rendering
@@ -21,6 +29,7 @@ const OptionRowItem = memo(({
   isPrintHidden = false,
   showPreviousCloseColumn = false,
   showHighLowColumns = false,
+  columnColors,
 }: {
   row: ProcessedOptionRow;
   spotPrice: number;
@@ -28,6 +37,7 @@ const OptionRowItem = memo(({
   isPrintHidden?: boolean;
   showPreviousCloseColumn?: boolean;
   showHighLowColumns?: boolean;
+  columnColors?: ColumnColorMap;
 }) => {
   const isCallITM = row.strike < spotPrice;
   const isPutITM = row.strike > spotPrice;
@@ -70,6 +80,7 @@ const OptionRowItem = memo(({
               ? 'bg-emerald-50/80 dark:bg-emerald-950/20 text-slate-900 dark:text-slate-200'
               : 'text-slate-700 dark:text-slate-300'
           }`}
+        style={getColumnInlineStyle(columnColors, 'call_volume', Boolean(row.isTopCallVolume))}
         title={`Call Volume: ${row.call_volume.toLocaleString('en-IN')} ${row.isTopCallVolume ? '(Top 2 Highest CE Volume)' : ''}`}
       >
         <span className="flex items-center justify-end gap-1">
@@ -90,6 +101,7 @@ const OptionRowItem = memo(({
               ? 'bg-emerald-50/70 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-300'
               : 'text-emerald-700 dark:text-emerald-400'
           }`}
+          style={getColumnInlineStyle(columnColors, 'call_high')}
           title={`Call Day High: ${row.call_high.toFixed(2)}`}
         >
           <span>{row.call_high.toFixed(2)}</span>
@@ -104,6 +116,7 @@ const OptionRowItem = memo(({
               ? 'bg-rose-50/70 dark:bg-rose-950/20 text-rose-900 dark:text-rose-300'
               : 'text-rose-700 dark:text-rose-400'
           }`}
+          style={getColumnInlineStyle(columnColors, 'call_low')}
           title={`Call Day Low: ${row.call_low.toFixed(2)}`}
         >
           <span>{row.call_low.toFixed(2)}</span>
@@ -118,6 +131,7 @@ const OptionRowItem = memo(({
               ? 'bg-emerald-50/90 dark:bg-emerald-950/25 text-sky-700 dark:text-sky-300 font-semibold'
               : 'text-sky-600 dark:text-sky-400 font-medium'
           }`}
+        style={getColumnInlineStyle(columnColors, 'call_premium', Boolean(row.isMinCallPremium))}
         title={`Call Premium = (${row.call_low.toFixed(2)} + ${row.put_high.toFixed(2)}) / 2 = ${row.call_premium.toFixed(2)} ${row.isMinCallPremium ? '(Lowest CE Premium)' : ''}`}
       >
         <div className="flex items-center justify-end gap-1">
@@ -138,6 +152,7 @@ const OptionRowItem = memo(({
               ? 'bg-emerald-50/80 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300 font-semibold'
               : 'text-emerald-700 dark:text-emerald-400 font-medium'
           }`}
+        style={getColumnInlineStyle(columnColors, 'call_avg', Boolean(row.isMinAvg))}
         title={`AVG Price = (${row.call_close.toFixed(2)} + ${row.put_close.toFixed(2)}) / 2 = ${row.call_avg.toFixed(2)} ${row.isMinAvg ? '(Lowest AVG across table)' : ''}`}
       >
         <div className="flex items-center justify-end gap-1">
@@ -157,6 +172,7 @@ const OptionRowItem = memo(({
               ? 'bg-slate-100/90 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300'
               : 'text-slate-600 dark:text-slate-400'
             }`}
+          style={getColumnInlineStyle(columnColors, 'call_prev_close')}
           title={`Call Previous Day Close: ${(row.call_prev_close && row.call_prev_close > 0 ? row.call_prev_close : row.call_close).toFixed(2)}`}
         >
           <span>{(row.call_prev_close && row.call_prev_close > 0 ? row.call_prev_close : row.call_close).toFixed(2)}</span>
@@ -173,6 +189,7 @@ const OptionRowItem = memo(({
                 ? 'bg-emerald-100/70 dark:bg-emerald-950/30 text-emerald-950 dark:text-white font-extrabold'
                 : 'text-slate-900 dark:text-slate-100'
           }`}
+        style={getColumnInlineStyle(columnColors, 'call_close', row.callTickDirection === 'up' || row.callTickDirection === 'down')}
         title={
           showPreviousCloseColumn
             ? `Call Official Settlement Close: ${(row.call_settlement_close && row.call_settlement_close > 0 ? row.call_settlement_close : row.call_close).toFixed(2)}`
@@ -194,6 +211,7 @@ const OptionRowItem = memo(({
             ? 'bg-cyan-50/80 dark:bg-cyan-950/25 text-cyan-950 dark:text-cyan-200 font-extrabold'
             : 'text-cyan-900 dark:text-cyan-300 font-bold'
           }`}
+        style={getColumnInlineStyle(columnColors, 'call_ltp')}
         title={`Call LTP (Last Traded Price): ${((row.call_ltp && row.call_ltp > 0) ? row.call_ltp : row.call_close).toFixed(2)}`}
       >
         <span>{((row.call_ltp && row.call_ltp > 0) ? row.call_ltp : row.call_close).toFixed(2)}</span>
@@ -213,6 +231,7 @@ const OptionRowItem = memo(({
                   ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 ring-1 ring-rose-500/60'
                   : 'bg-slate-100 dark:bg-slate-900/95 text-slate-900 dark:text-slate-200'
           }`}
+        style={getColumnInlineStyle(columnColors, 'strike', Boolean(row.isATM || row.isFormulaAtm))}
       >
         <div className="flex flex-col items-center justify-center gap-0.5">
           <div className="flex items-center justify-center gap-1.5">
@@ -242,6 +261,7 @@ const OptionRowItem = memo(({
       {/* ============================================================== */}
       <td
         className={`${sizeConfig.cell} text-center transition-all border-r-2 border-slate-300 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/60`}
+        style={getColumnInlineStyle(columnColors, 'action')}
         title={
           row.ceSignal && row.peSignal
             ? 'Dual Breakout: Both CE and PE breakout conditions triggered!'
@@ -281,6 +301,7 @@ const OptionRowItem = memo(({
             ? 'bg-cyan-50/80 dark:bg-cyan-950/25 text-cyan-950 dark:text-cyan-200 font-extrabold'
             : 'text-cyan-900 dark:text-cyan-300 font-bold'
           }`}
+        style={getColumnInlineStyle(columnColors, 'put_ltp')}
         title={`Put LTP (Last Traded Price): ${((row.put_ltp && row.put_ltp > 0) ? row.put_ltp : row.put_close).toFixed(2)}`}
       >
         <span>{((row.put_ltp && row.put_ltp > 0) ? row.put_ltp : row.put_close).toFixed(2)}</span>
@@ -296,6 +317,7 @@ const OptionRowItem = memo(({
                 ? 'bg-rose-100/70 dark:bg-rose-950/30 text-rose-950 dark:text-white font-extrabold'
                 : 'text-slate-900 dark:text-slate-100'
           }`}
+        style={getColumnInlineStyle(columnColors, 'put_close', row.putTickDirection === 'up' || row.putTickDirection === 'down')}
         title={
           showPreviousCloseColumn
             ? `Put Official Settlement Close: ${(row.put_settlement_close && row.put_settlement_close > 0 ? row.put_settlement_close : row.put_close).toFixed(2)}`
@@ -318,6 +340,7 @@ const OptionRowItem = memo(({
               ? 'bg-slate-100/90 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300'
               : 'text-slate-600 dark:text-slate-400'
             }`}
+          style={getColumnInlineStyle(columnColors, 'put_prev_close')}
           title={`Put Previous Day Close: ${(row.put_prev_close && row.put_prev_close > 0 ? row.put_prev_close : row.put_close).toFixed(2)}`}
         >
           <span>{(row.put_prev_close && row.put_prev_close > 0 ? row.put_prev_close : row.put_close).toFixed(2)}</span>
@@ -332,6 +355,7 @@ const OptionRowItem = memo(({
               ? 'bg-rose-50/80 dark:bg-rose-950/20 text-emerald-800 dark:text-emerald-300 font-semibold'
               : 'text-emerald-700 dark:text-emerald-400 font-medium'
           }`}
+        style={getColumnInlineStyle(columnColors, 'put_avg', Boolean(row.isMinAvg))}
         title={`AVG Price = (${row.call_close.toFixed(2)} + ${row.put_close.toFixed(2)}) / 2 = ${row.put_avg.toFixed(2)} ${row.isMinAvg ? '(Lowest AVG across table)' : ''}`}
       >
         <div className="flex items-center justify-start gap-1">
@@ -352,6 +376,7 @@ const OptionRowItem = memo(({
               ? 'bg-rose-50/90 dark:bg-rose-950/25 text-sky-700 dark:text-sky-300 font-semibold'
               : 'text-sky-600 dark:text-sky-400 font-medium'
           }`}
+        style={getColumnInlineStyle(columnColors, 'put_premium', Boolean(row.isMinPutPremium))}
         title={`Put Premium = (${row.put_low.toFixed(2)} + ${row.call_high.toFixed(2)}) / 2 = ${row.put_premium.toFixed(2)} ${row.isMinPutPremium ? '(Lowest PE Premium)' : ''}`}
       >
         <div className="flex items-center justify-start gap-1">
@@ -372,6 +397,7 @@ const OptionRowItem = memo(({
               ? 'bg-rose-50/70 dark:bg-rose-950/20 text-rose-900 dark:text-rose-300'
               : 'text-rose-700 dark:text-rose-400'
           }`}
+          style={getColumnInlineStyle(columnColors, 'put_low')}
           title={`Put Day Low: ${row.put_low.toFixed(2)}`}
         >
           <span>{row.put_low.toFixed(2)}</span>
@@ -386,6 +412,7 @@ const OptionRowItem = memo(({
               ? 'bg-emerald-50/70 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-300'
               : 'text-emerald-700 dark:text-emerald-400'
           }`}
+          style={getColumnInlineStyle(columnColors, 'put_high')}
           title={`Put Day High: ${row.put_high.toFixed(2)}`}
         >
           <span>{row.put_high.toFixed(2)}</span>
@@ -400,6 +427,7 @@ const OptionRowItem = memo(({
               ? 'bg-rose-50/80 dark:bg-rose-950/20 text-slate-900 dark:text-slate-200'
               : 'text-slate-700 dark:text-slate-300'
           }`}
+        style={getColumnInlineStyle(columnColors, 'put_volume', Boolean(row.isTopPutVolume))}
         title={`Put Volume: ${row.put_volume.toLocaleString('en-IN')} ${row.isTopPutVolume ? '(Top 2 Highest PE Volume)' : ''}`}
       >
         <span className="flex items-center justify-start gap-1">
@@ -425,7 +453,27 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
   printAtmRangeOnly = true,
   showPreviousCloseColumn = false,
   showHighLowColumns = false,
+  columnColors,
+  onChangeColumnColors,
 }) => {
+  const [activePicker, setActivePicker] = useState<{
+    key: OptionColumnKey;
+    rect: { left: number; bottom: number; width: number };
+  } | null>(null);
+
+  const handleHeaderClick = (key: OptionColumnKey, e: React.MouseEvent<HTMLTableCellElement>) => {
+    if (!onChangeColumnColors) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setActivePicker({
+      key,
+      rect: { left: rect.left, bottom: rect.bottom, width: rect.width },
+    });
+  };
+
+  const clickableHeaderClass = onChangeColumnColors
+    ? 'cursor-pointer hover:brightness-95 dark:hover:brightness-110 transition-all select-none'
+    : '';
+
   const effectiveAtm = atmStrike ?? rows.find((r) => r.isATM)?.strike ?? (spotPrice ? Math.round(spotPrice / 50) * 50 : undefined);
   const headerSizes = {
     normal: {
@@ -469,76 +517,166 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
           {/* Exact Columns Header */}
           <tr className="border-b border-slate-300 dark:border-slate-800 font-mono uppercase text-slate-700 dark:text-slate-300 bg-slate-200/90 dark:bg-[#0f172a]">
             {/* CALLS */}
-            <th className={`${headerSizes.col} text-right bg-amber-100/90 text-amber-950 font-bold dark:bg-amber-950/70 dark:text-amber-300 border-r border-slate-300/80 dark:border-slate-800`}>
+            <th
+              onClick={(e) => handleHeaderClick('call_volume', e)}
+              style={getColumnInlineStyle(columnColors, 'call_volume')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-amber-100/90 text-amber-950 font-bold dark:bg-amber-950/70 dark:text-amber-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Call VOLUME color' : undefined}
+            >
               VOLUME
             </th>
             {showHighLowColumns && (
               <>
-                <th className={`${headerSizes.col} text-right bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`} title="Call Day High Price">
+                <th
+                  onClick={(e) => handleHeaderClick('call_high', e)}
+                  style={getColumnInlineStyle(columnColors, 'call_high')}
+                  className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`}
+                  title={onChangeColumnColors ? 'Click to change Call HIGH color' : 'Call Day High Price'}
+                >
                   HIGH
                 </th>
-                <th className={`${headerSizes.col} text-right bg-rose-100/90 text-rose-950 font-bold dark:bg-rose-950/70 dark:text-rose-300 border-r border-slate-300/80 dark:border-slate-800`} title="Call Day Low Price">
+                <th
+                  onClick={(e) => handleHeaderClick('call_low', e)}
+                  style={getColumnInlineStyle(columnColors, 'call_low')}
+                  className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-rose-100/90 text-rose-950 font-bold dark:bg-rose-950/70 dark:text-rose-300 border-r border-slate-300/80 dark:border-slate-800`}
+                  title={onChangeColumnColors ? 'Click to change Call LOW color' : 'Call Day Low Price'}
+                >
                   LOW
                 </th>
               </>
             )}
-            <th className={`${headerSizes.col} text-right bg-sky-100/90 text-sky-950 font-bold dark:bg-sky-950/70 dark:text-sky-300 border-r border-slate-300/80 dark:border-slate-800`}>
+            <th
+              onClick={(e) => handleHeaderClick('call_premium', e)}
+              style={getColumnInlineStyle(columnColors, 'call_premium')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-sky-100/90 text-sky-950 font-bold dark:bg-sky-950/70 dark:text-sky-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Call PREMIUM color' : undefined}
+            >
               PREMIUM
             </th>
-            <th className={`${headerSizes.col} text-right bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`}>
+            <th
+              onClick={(e) => handleHeaderClick('call_avg', e)}
+              style={getColumnInlineStyle(columnColors, 'call_avg')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Call AVG color' : undefined}
+            >
               AVG
             </th>
             {showPreviousCloseColumn && (
-              <th className={`${headerSizes.col} text-right bg-slate-200/90 text-slate-900 font-bold dark:bg-slate-800 dark:text-slate-200 border-r border-slate-300/80 dark:border-slate-800`} title="Previous Day Close (T-1 Settlement Close)">
+              <th
+                onClick={(e) => handleHeaderClick('call_prev_close', e)}
+                style={getColumnInlineStyle(columnColors, 'call_prev_close')}
+                className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-slate-200/90 text-slate-900 font-bold dark:bg-slate-800 dark:text-slate-200 border-r border-slate-300/80 dark:border-slate-800`}
+                title={onChangeColumnColors ? 'Click to change Call PREVIOUS CLOSE color' : 'Previous Day Close (T-1 Settlement Close)'}
+              >
                 PREVIOUS CLOSE
               </th>
             )}
-            <th className={`${headerSizes.col} text-right bg-purple-100/90 text-purple-950 font-black dark:bg-purple-950/70 dark:text-purple-300 border-r border-slate-300/80 dark:border-slate-800`} title={showPreviousCloseColumn ? "Official Settlement Close (Derived after 20:30 PM from NSE)" : "Call Close"}>
+            <th
+              onClick={(e) => handleHeaderClick('call_close', e)}
+              style={getColumnInlineStyle(columnColors, 'call_close')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-purple-100/90 text-purple-950 font-black dark:bg-purple-950/70 dark:text-purple-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Call CLOSE color' : (showPreviousCloseColumn ? 'Official Settlement Close (Derived after 20:30 PM from NSE)' : 'Call Close')}
+            >
               CLOSE
             </th>
-            <th className={`${headerSizes.col} text-right bg-cyan-100/90 text-cyan-950 font-black dark:bg-cyan-950/70 dark:text-cyan-300`}>
+            <th
+              onClick={(e) => handleHeaderClick('call_ltp', e)}
+              style={getColumnInlineStyle(columnColors, 'call_ltp')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-right bg-cyan-100/90 text-cyan-950 font-black dark:bg-cyan-950/70 dark:text-cyan-300`}
+              title={onChangeColumnColors ? 'Click to change Call LTP color' : undefined}
+            >
               LTP
             </th>
 
             {/* CENTER STRIKE */}
-            <th className={`${headerSizes.col} text-center bg-slate-300/80 dark:bg-slate-950 text-amber-900 dark:text-amber-400 border-x-2 border-slate-400 dark:border-slate-700`}>
+            <th
+              onClick={(e) => handleHeaderClick('strike', e)}
+              style={getColumnInlineStyle(columnColors, 'strike')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-center bg-slate-300/80 dark:bg-slate-950 text-amber-900 dark:text-amber-400 border-x-2 border-slate-400 dark:border-slate-700`}
+              title={onChangeColumnColors ? 'Click to change STRIKE color' : undefined}
+            >
               STRIKE
             </th>
 
             {/* ACTION SIGNALS COLUMN */}
-            <th className={`${headerSizes.col} text-center bg-slate-200 dark:bg-slate-900/90 text-emerald-800 dark:text-emerald-400 border-r-2 border-slate-400 dark:border-slate-700`}>
+            <th
+              onClick={(e) => handleHeaderClick('action', e)}
+              style={getColumnInlineStyle(columnColors, 'action')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-center bg-slate-200 dark:bg-slate-900/90 text-emerald-800 dark:text-emerald-400 border-r-2 border-slate-400 dark:border-slate-700`}
+              title={onChangeColumnColors ? 'Click to change ACTION color' : undefined}
+            >
               ACTION
             </th>
 
             {/* PUTS */}
-            <th className={`${headerSizes.col} text-left bg-cyan-100/90 text-cyan-950 font-black dark:bg-cyan-950/70 dark:text-cyan-300 border-r border-slate-300/80 dark:border-slate-800`}>
+            <th
+              onClick={(e) => handleHeaderClick('put_ltp', e)}
+              style={getColumnInlineStyle(columnColors, 'put_ltp')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-cyan-100/90 text-cyan-950 font-black dark:bg-cyan-950/70 dark:text-cyan-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Put LTP color' : undefined}
+            >
               LTP
             </th>
-            <th className={`${headerSizes.col} text-left bg-purple-100/90 text-purple-950 font-black dark:bg-purple-950/70 dark:text-purple-300 border-r border-slate-300/80 dark:border-slate-800`} title={showPreviousCloseColumn ? "Official Settlement Close (Derived after 20:30 PM from NSE)" : "Put Close"}>
+            <th
+              onClick={(e) => handleHeaderClick('put_close', e)}
+              style={getColumnInlineStyle(columnColors, 'put_close')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-purple-100/90 text-purple-950 font-black dark:bg-purple-950/70 dark:text-purple-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Put CLOSE color' : (showPreviousCloseColumn ? 'Official Settlement Close (Derived after 20:30 PM from NSE)' : 'Put Close')}
+            >
               CLOSE
             </th>
             {showPreviousCloseColumn && (
-              <th className={`${headerSizes.col} text-left bg-slate-200/90 text-slate-900 font-bold dark:bg-slate-800 dark:text-slate-200 border-r border-slate-300/80 dark:border-slate-800`} title="Previous Day Close (T-1 Settlement Close)">
+              <th
+                onClick={(e) => handleHeaderClick('put_prev_close', e)}
+                style={getColumnInlineStyle(columnColors, 'put_prev_close')}
+                className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-slate-200/90 text-slate-900 font-bold dark:bg-slate-800 dark:text-slate-200 border-r border-slate-300/80 dark:border-slate-800`}
+                title={onChangeColumnColors ? 'Click to change Put PREVIOUS CLOSE color' : 'Previous Day Close (T-1 Settlement Close)'}
+              >
                 PREVIOUS CLOSE
               </th>
             )}
-            <th className={`${headerSizes.col} text-left bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`}>
+            <th
+              onClick={(e) => handleHeaderClick('put_avg', e)}
+              style={getColumnInlineStyle(columnColors, 'put_avg')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Put AVG color' : undefined}
+            >
               AVG
             </th>
-            <th className={`${headerSizes.col} text-left bg-sky-100/90 text-sky-950 font-bold dark:bg-sky-950/70 dark:text-sky-300 border-r border-slate-300/80 dark:border-slate-800`}>
+            <th
+              onClick={(e) => handleHeaderClick('put_premium', e)}
+              style={getColumnInlineStyle(columnColors, 'put_premium')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-sky-100/90 text-sky-950 font-bold dark:bg-sky-950/70 dark:text-sky-300 border-r border-slate-300/80 dark:border-slate-800`}
+              title={onChangeColumnColors ? 'Click to change Put PREMIUM color' : undefined}
+            >
               PREMIUM
             </th>
             {showHighLowColumns && (
               <>
-                <th className={`${headerSizes.col} text-left bg-rose-100/90 text-rose-950 font-bold dark:bg-rose-950/70 dark:text-rose-300 border-r border-slate-300/80 dark:border-slate-800`} title="Put Day Low Price">
+                <th
+                  onClick={(e) => handleHeaderClick('put_low', e)}
+                  style={getColumnInlineStyle(columnColors, 'put_low')}
+                  className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-rose-100/90 text-rose-950 font-bold dark:bg-rose-950/70 dark:text-rose-300 border-r border-slate-300/80 dark:border-slate-800`}
+                  title={onChangeColumnColors ? 'Click to change Put LOW color' : 'Put Day Low Price'}
+                >
                   LOW
                 </th>
-                <th className={`${headerSizes.col} text-left bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`} title="Put Day High Price">
+                <th
+                  onClick={(e) => handleHeaderClick('put_high', e)}
+                  style={getColumnInlineStyle(columnColors, 'put_high')}
+                  className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-emerald-100/90 text-emerald-950 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 border-r border-slate-300/80 dark:border-slate-800`}
+                  title={onChangeColumnColors ? 'Click to change Put HIGH color' : 'Put Day High Price'}
+                >
                   HIGH
                 </th>
               </>
             )}
-            <th className={`${headerSizes.col} text-left bg-amber-100/90 text-amber-950 font-bold dark:bg-amber-950/70 dark:text-amber-300`}>
+            <th
+              onClick={(e) => handleHeaderClick('put_volume', e)}
+              style={getColumnInlineStyle(columnColors, 'put_volume')}
+              className={`${headerSizes.col} ${clickableHeaderClass} text-left bg-amber-100/90 text-amber-950 font-bold dark:bg-amber-950/70 dark:text-amber-300`}
+              title={onChangeColumnColors ? 'Click to change Put VOLUME color' : undefined}
+            >
               VOLUME
             </th>
           </tr>
@@ -561,11 +699,23 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 isPrintHidden={isOutsidePrintRange}
                 showPreviousCloseColumn={showPreviousCloseColumn}
                 showHighLowColumns={showHighLowColumns}
+                columnColors={columnColors}
               />
             );
           })}
         </tbody>
       </table>
+
+      {/* Click-header color picker popover */}
+      {activePicker && onChangeColumnColors && (
+        <ColumnColorPopover
+          columnKey={activePicker.key}
+          anchorRect={activePicker.rect}
+          columnColors={columnColors || {}}
+          onUpdate={onChangeColumnColors}
+          onClose={() => setActivePicker(null)}
+        />
+      )}
     </div>
   );
 };
