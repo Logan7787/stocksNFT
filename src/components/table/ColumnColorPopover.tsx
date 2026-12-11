@@ -77,7 +77,7 @@ export const ColumnColorPopover: React.FC<ColumnColorPopoverProps> = ({
   return (
     <div className="fixed inset-0 z-50 print:hidden" onClick={onClose}>
       <div
-        className="fixed z-50 w-[310px] rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3.5 text-slate-900 dark:text-slate-100 font-sans"
+        className="fixed z-50 w-77.5 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3.5 text-slate-900 dark:text-slate-100 font-sans"
         style={{ left: `${left}px`, top: `${Math.max(12, top)}px` }}
         onClick={(e) => e.stopPropagation()}
       >
