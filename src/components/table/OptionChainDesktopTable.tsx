@@ -5,6 +5,7 @@ import {
   type ColumnColorMap,
   type OptionColumnKey,
 } from '../../utils/columnColors';
+import { DEFAULT_VISIBLE_COLUMNS, type VisibleMetricColumns } from '../../utils/columnVisibility';
 import { ColumnColorPopover } from './ColumnColorPopover';
 
 export type TableFontSize = 'normal' | 'large' | 'xlarge';
@@ -17,6 +18,7 @@ interface OptionChainDesktopTableProps {
   printAtmRangeOnly?: boolean;
   showPreviousCloseColumn?: boolean;
   showHighLowColumns?: boolean;
+  visibleColumns?: Partial<VisibleMetricColumns>;
   columnColors?: ColumnColorMap;
   onChangeColumnColors?: (next: ColumnColorMap) => void;
 }
@@ -28,7 +30,7 @@ const OptionRowItem = memo(({
   fontSize = 'large',
   isPrintHidden = false,
   showPreviousCloseColumn = false,
-  showHighLowColumns = false,
+  cols,
   columnColors,
 }: {
   row: ProcessedOptionRow;
@@ -36,7 +38,7 @@ const OptionRowItem = memo(({
   fontSize?: TableFontSize;
   isPrintHidden?: boolean;
   showPreviousCloseColumn?: boolean;
-  showHighLowColumns?: boolean;
+  cols: VisibleMetricColumns;
   columnColors?: ColumnColorMap;
 }) => {
   const isCallITM = row.strike < spotPrice;
@@ -73,6 +75,7 @@ const OptionRowItem = memo(({
       {/* ============================================================== */}
 
       {/* 1. CALL VOLUME */}
+      {cols.volume && (
       <td
         className={`${sizeConfig.cell} text-right font-medium transition-all ${row.isTopCallVolume
             ? 'bg-[#fde047] text-slate-950 font-black shadow-inner'
@@ -92,9 +95,10 @@ const OptionRowItem = memo(({
           <span>{row.call_volume.toLocaleString('en-IN')}</span>
         </span>
       </td>
+      )}
 
-      {/* 1B. CALL HIGH (When showHighLowColumns is enabled) */}
-      {showHighLowColumns && (
+      {/* 1B. CALL HIGH */}
+      {cols.high && (
         <td
           className={`${sizeConfig.cell} text-right font-semibold transition-colors ${
             isCallITM
@@ -108,8 +112,8 @@ const OptionRowItem = memo(({
         </td>
       )}
 
-      {/* 1C. CALL LOW (When showHighLowColumns is enabled) */}
-      {showHighLowColumns && (
+      {/* 1C. CALL LOW */}
+      {cols.low && (
         <td
           className={`${sizeConfig.cell} text-right font-semibold transition-colors ${
             isCallITM
@@ -124,6 +128,7 @@ const OptionRowItem = memo(({
       )}
 
       {/* 2. CALL PREMIUM: (Call Low + Put High) / 2 */}
+      {cols.premium && (
       <td
         className={`${sizeConfig.cell} text-right transition-all ${row.isMinCallPremium
             ? 'bg-[#7dd3fc] text-slate-950 font-black shadow-inner ring-1 ring-sky-500'
@@ -143,8 +148,10 @@ const OptionRowItem = memo(({
           <span>{row.call_premium.toFixed(2)}</span>
         </div>
       </td>
+      )}
 
       {/* 3. CALL AVG: (Call Close + Put Close) / 2 */}
+      {cols.avg && (
       <td
         className={`${sizeConfig.cell} text-right transition-all ${row.isMinAvg
             ? 'bg-[#86efac] text-slate-950 font-black shadow-inner ring-1 ring-emerald-500'
@@ -164,9 +171,10 @@ const OptionRowItem = memo(({
           <span>{row.call_avg.toFixed(2)}</span>
         </div>
       </td>
+      )}
 
       {/* 3B. CALL PREVIOUS CLOSE (Only for Previous Day Market Close Data view) */}
-      {showPreviousCloseColumn && (
+      {showPreviousCloseColumn && cols.prev_close && (
         <td
           className={`${sizeConfig.cell} text-right font-semibold transition-colors ${isCallITM
               ? 'bg-slate-100/90 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300'
@@ -180,6 +188,7 @@ const OptionRowItem = memo(({
       )}
 
       {/* 4. CALL CLOSE (Official Settlement Close after 20:30 PM NSE) */}
+      {cols.close && (
       <td
         className={`${sizeConfig.cell} text-right font-bold transition-colors ${row.callTickDirection === 'up'
             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/30 dark:text-emerald-300'
@@ -204,8 +213,10 @@ const OptionRowItem = memo(({
             : ((row.call_close && row.call_close > 0) ? row.call_close.toFixed(2) : ((row.call_ltp && row.call_ltp > 0) ? row.call_ltp.toFixed(2) : '-'))}
         </span>
       </td>
+      )}
 
       {/* 5. CALL LTP */}
+      {cols.ltp && (
       <td
         className={`${sizeConfig.cell} text-right font-black transition-colors ${isCallITM
             ? 'bg-cyan-50/80 dark:bg-cyan-950/25 text-cyan-950 dark:text-cyan-200 font-extrabold'
@@ -216,6 +227,7 @@ const OptionRowItem = memo(({
       >
         <span>{((row.call_ltp && row.call_ltp > 0) ? row.call_ltp : row.call_close).toFixed(2)}</span>
       </td>
+      )}
 
       {/* ============================================================== */}
       {/* CENTER SECTION: STRIKE PRICE (Orange ATM Highlight)            */}
@@ -296,6 +308,7 @@ const OptionRowItem = memo(({
       {/* ============================================================== */}
 
       {/* 1. PUT LTP */}
+      {cols.ltp && (
       <td
         className={`${sizeConfig.cell} text-left font-black transition-colors ${isPutITM
             ? 'bg-cyan-50/80 dark:bg-cyan-950/25 text-cyan-950 dark:text-cyan-200 font-extrabold'
@@ -306,8 +319,10 @@ const OptionRowItem = memo(({
       >
         <span>{((row.put_ltp && row.put_ltp > 0) ? row.put_ltp : row.put_close).toFixed(2)}</span>
       </td>
+      )}
 
       {/* 2. PUT CLOSE (Official Settlement Close after 20:30 PM NSE) */}
+      {cols.close && (
       <td
         className={`${sizeConfig.cell} text-left font-bold transition-colors ${row.putTickDirection === 'up'
             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/30 dark:text-emerald-300'
@@ -332,9 +347,10 @@ const OptionRowItem = memo(({
             : ((row.put_close && row.put_close > 0) ? row.put_close.toFixed(2) : ((row.put_ltp && row.put_ltp > 0) ? row.put_ltp.toFixed(2) : '-'))}
         </span>
       </td>
+      )}
 
       {/* 2B. PUT PREVIOUS CLOSE (Only for Previous Day Market Close Data view) */}
-      {showPreviousCloseColumn && (
+      {showPreviousCloseColumn && cols.prev_close && (
         <td
           className={`${sizeConfig.cell} text-left font-semibold transition-colors ${isPutITM
               ? 'bg-slate-100/90 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300'
@@ -348,6 +364,7 @@ const OptionRowItem = memo(({
       )}
 
       {/* 6. PUT AVG: (Call Close + Put Close) / 2 */}
+      {cols.avg && (
       <td
         className={`${sizeConfig.cell} text-left transition-all ${row.isMinAvg
             ? 'bg-[#86efac] text-slate-950 font-black shadow-inner ring-1 ring-emerald-500'
@@ -367,8 +384,10 @@ const OptionRowItem = memo(({
           )}
         </div>
       </td>
+      )}
 
       {/* 7. PUT PREMIUM: (Put Low + Call High) / 2 */}
+      {cols.premium && (
       <td
         className={`${sizeConfig.cell} text-left transition-all ${row.isMinPutPremium
             ? 'bg-[#7dd3fc] text-slate-950 font-black shadow-inner ring-1 ring-sky-500'
@@ -388,9 +407,10 @@ const OptionRowItem = memo(({
           )}
         </div>
       </td>
+      )}
 
-      {/* 7B. PUT LOW (When showHighLowColumns is enabled) */}
-      {showHighLowColumns && (
+      {/* 7B. PUT LOW */}
+      {cols.low && (
         <td
           className={`${sizeConfig.cell} text-left font-semibold transition-colors ${
             isPutITM
@@ -404,8 +424,8 @@ const OptionRowItem = memo(({
         </td>
       )}
 
-      {/* 7C. PUT HIGH (When showHighLowColumns is enabled) */}
-      {showHighLowColumns && (
+      {/* 7C. PUT HIGH */}
+      {cols.high && (
         <td
           className={`${sizeConfig.cell} text-left font-semibold transition-colors ${
             isPutITM
@@ -420,6 +440,7 @@ const OptionRowItem = memo(({
       )}
 
       {/* 8. PUT VOLUME */}
+      {cols.volume && (
       <td
         className={`${sizeConfig.cell} text-left font-medium transition-all ${row.isTopPutVolume
             ? 'bg-[#fde047] text-slate-950 font-black shadow-inner'
@@ -439,6 +460,7 @@ const OptionRowItem = memo(({
           )}
         </span>
       </td>
+      )}
     </tr>
   );
 });
@@ -453,9 +475,16 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
   printAtmRangeOnly = true,
   showPreviousCloseColumn = false,
   showHighLowColumns = false,
+  visibleColumns,
   columnColors,
   onChangeColumnColors,
 }) => {
+  const cols: VisibleMetricColumns = {
+    ...DEFAULT_VISIBLE_COLUMNS,
+    high: showHighLowColumns,
+    low: showHighLowColumns,
+    ...visibleColumns,
+  };
   const [activePicker, setActivePicker] = useState<{
     key: OptionColumnKey;
     rect: { left: number; bottom: number; width: number };
@@ -490,8 +519,17 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
     },
   }[fontSize];
 
-  const sideColSpan = 5 + (showPreviousCloseColumn ? 1 : 0) + (showHighLowColumns ? 2 : 0);
-  const printColClass = showHighLowColumns ? 'print-cols-18' : 'print-cols-14';
+  const sideColSpan =
+    (cols.volume ? 1 : 0) +
+    (cols.high ? 1 : 0) +
+    (cols.low ? 1 : 0) +
+    (cols.premium ? 1 : 0) +
+    (cols.avg ? 1 : 0) +
+    (showPreviousCloseColumn && cols.prev_close ? 1 : 0) +
+    (cols.close ? 1 : 0) +
+    (cols.ltp ? 1 : 0);
+  const totalVisibleCols = 2 + sideColSpan * 2;
+  const printColClass = totalVisibleCols <= 14 ? 'print-cols-14' : 'print-cols-18';
 
   return (
     <div className={`w-full overflow-x-auto shadow-2xl rounded-b-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080b12] transition-colors print-table-container print-font-${fontSize} ${printColClass}`}>
@@ -500,23 +538,28 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
         <thead>
           {/* Top Super Header: CALLS (CE) | STRIKE | ACTION | PUTS (PE) */}
           <tr className="border-b border-slate-300 dark:border-slate-700 uppercase tracking-wider">
-            <th colSpan={sideColSpan} className={`super-header ${headerSizes.super} text-center text-cyan-800 dark:text-cyan-400 bg-cyan-100/70 dark:bg-cyan-950/40 border-r border-slate-300 dark:border-slate-700/80`}>
-              CALLS (CE)
-            </th>
+            {sideColSpan > 0 && (
+              <th colSpan={sideColSpan} className={`super-header ${headerSizes.super} text-center text-cyan-800 dark:text-cyan-400 bg-cyan-100/70 dark:bg-cyan-950/40 border-r border-slate-300 dark:border-slate-700/80`}>
+                CALLS (CE)
+              </th>
+            )}
             <th className={`super-header ${headerSizes.super} text-center text-amber-800 dark:text-amber-400 bg-amber-100/70 dark:bg-amber-950/40 border-r border-slate-300 dark:border-slate-700/80`}>
               STRIKE
             </th>
-            <th className={`super-header ${headerSizes.super} text-center text-emerald-800 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/40 border-r border-slate-300 dark:border-slate-700/80`}>
+            <th className={`super-header ${headerSizes.super} text-center text-emerald-800 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/40 ${sideColSpan > 0 ? 'border-r border-slate-300 dark:border-slate-700/80' : ''}`}>
               ACTION SIGNALS
             </th>
-            <th colSpan={sideColSpan} className={`super-header ${headerSizes.super} text-center text-rose-800 dark:text-rose-400 bg-rose-100/70 dark:bg-rose-950/40`}>
-              PUTS (PE)
-            </th>
+            {sideColSpan > 0 && (
+              <th colSpan={sideColSpan} className={`super-header ${headerSizes.super} text-center text-rose-800 dark:text-rose-400 bg-rose-100/70 dark:bg-rose-950/40`}>
+                PUTS (PE)
+              </th>
+            )}
           </tr>
 
           {/* Exact Columns Header */}
           <tr className="border-b border-slate-300 dark:border-slate-800 font-mono uppercase text-slate-700 dark:text-slate-300 bg-slate-200/90 dark:bg-[#0f172a]">
             {/* CALLS */}
+            {cols.volume && (
             <th
               onClick={(e) => handleHeaderClick('call_volume', e)}
               style={getColumnInlineStyle(columnColors, 'call_volume')}
@@ -525,8 +568,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               VOLUME
             </th>
-            {showHighLowColumns && (
-              <>
+            )}
+            {cols.high && (
                 <th
                   onClick={(e) => handleHeaderClick('call_high', e)}
                   style={getColumnInlineStyle(columnColors, 'call_high')}
@@ -535,6 +578,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 >
                   HIGH
                 </th>
+            )}
+            {cols.low && (
                 <th
                   onClick={(e) => handleHeaderClick('call_low', e)}
                   style={getColumnInlineStyle(columnColors, 'call_low')}
@@ -543,8 +588,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 >
                   LOW
                 </th>
-              </>
             )}
+            {cols.premium && (
             <th
               onClick={(e) => handleHeaderClick('call_premium', e)}
               style={getColumnInlineStyle(columnColors, 'call_premium')}
@@ -553,6 +598,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               PREMIUM
             </th>
+            )}
+            {cols.avg && (
             <th
               onClick={(e) => handleHeaderClick('call_avg', e)}
               style={getColumnInlineStyle(columnColors, 'call_avg')}
@@ -561,7 +608,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               AVG
             </th>
-            {showPreviousCloseColumn && (
+            )}
+            {showPreviousCloseColumn && cols.prev_close && (
               <th
                 onClick={(e) => handleHeaderClick('call_prev_close', e)}
                 style={getColumnInlineStyle(columnColors, 'call_prev_close')}
@@ -571,6 +619,7 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 PREVIOUS CLOSE
               </th>
             )}
+            {cols.close && (
             <th
               onClick={(e) => handleHeaderClick('call_close', e)}
               style={getColumnInlineStyle(columnColors, 'call_close')}
@@ -579,6 +628,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               CLOSE
             </th>
+            )}
+            {cols.ltp && (
             <th
               onClick={(e) => handleHeaderClick('call_ltp', e)}
               style={getColumnInlineStyle(columnColors, 'call_ltp')}
@@ -587,6 +638,7 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               LTP
             </th>
+            )}
 
             {/* CENTER STRIKE */}
             <th
@@ -609,6 +661,7 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             </th>
 
             {/* PUTS */}
+            {cols.ltp && (
             <th
               onClick={(e) => handleHeaderClick('put_ltp', e)}
               style={getColumnInlineStyle(columnColors, 'put_ltp')}
@@ -617,6 +670,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               LTP
             </th>
+            )}
+            {cols.close && (
             <th
               onClick={(e) => handleHeaderClick('put_close', e)}
               style={getColumnInlineStyle(columnColors, 'put_close')}
@@ -625,7 +680,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               CLOSE
             </th>
-            {showPreviousCloseColumn && (
+            )}
+            {showPreviousCloseColumn && cols.prev_close && (
               <th
                 onClick={(e) => handleHeaderClick('put_prev_close', e)}
                 style={getColumnInlineStyle(columnColors, 'put_prev_close')}
@@ -635,6 +691,7 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 PREVIOUS CLOSE
               </th>
             )}
+            {cols.avg && (
             <th
               onClick={(e) => handleHeaderClick('put_avg', e)}
               style={getColumnInlineStyle(columnColors, 'put_avg')}
@@ -643,6 +700,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               AVG
             </th>
+            )}
+            {cols.premium && (
             <th
               onClick={(e) => handleHeaderClick('put_premium', e)}
               style={getColumnInlineStyle(columnColors, 'put_premium')}
@@ -651,8 +710,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               PREMIUM
             </th>
-            {showHighLowColumns && (
-              <>
+            )}
+            {cols.low && (
                 <th
                   onClick={(e) => handleHeaderClick('put_low', e)}
                   style={getColumnInlineStyle(columnColors, 'put_low')}
@@ -661,6 +720,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 >
                   LOW
                 </th>
+            )}
+            {cols.high && (
                 <th
                   onClick={(e) => handleHeaderClick('put_high', e)}
                   style={getColumnInlineStyle(columnColors, 'put_high')}
@@ -669,8 +730,8 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 >
                   HIGH
                 </th>
-              </>
             )}
+            {cols.volume && (
             <th
               onClick={(e) => handleHeaderClick('put_volume', e)}
               style={getColumnInlineStyle(columnColors, 'put_volume')}
@@ -679,6 +740,7 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
             >
               VOLUME
             </th>
+            )}
           </tr>
         </thead>
 
@@ -698,7 +760,7 @@ export const OptionChainDesktopTable: React.FC<OptionChainDesktopTableProps> = (
                 fontSize={fontSize}
                 isPrintHidden={isOutsidePrintRange}
                 showPreviousCloseColumn={showPreviousCloseColumn}
-                showHighLowColumns={showHighLowColumns}
+                cols={cols}
                 columnColors={columnColors}
               />
             );
