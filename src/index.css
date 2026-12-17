@@ -2,6 +2,32 @@
 
 :root {
   color-scheme: dark;
+  --terminal-950: 248 250 252;
+  --terminal-900: 255 255 255;
+  --terminal-850: 241 245 249;
+  --terminal-800: 226 232 240;
+  --terminal-700: 203 213 225;
+  --terminal-600: 148 163 184;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --terminal-950: 6 8 13;
+    --terminal-900: 11 15 23;
+    --terminal-850: 17 23 36;
+    --terminal-800: 23 32 51;
+    --terminal-700: 35 48 76;
+    --terminal-600: 51 68 102;
+  }
+}
+
+@theme {
+  --color-terminal-950: rgb(var(--terminal-950));
+  --color-terminal-900: rgb(var(--terminal-900));
+  --color-terminal-850: rgb(var(--terminal-850));
+  --color-terminal-800: rgb(var(--terminal-800));
+  --color-terminal-700: rgb(var(--terminal-700));
+  --color-terminal-600: rgb(var(--terminal-600));
 }
 
 body {

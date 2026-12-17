@@ -11,30 +11,34 @@ import { ActiveTradeSetupCard } from './ActiveTradeSetupCard';
 import { TradeSettingsCard } from './TradeSettingsCard';
 import { PreviousDayClosePage } from './PreviousDayClosePage';
 import { OptionPredictionPage } from '../prediction/OptionPredictionPage';
+import { ProIntradayStrategies } from '../../pages/ProIntradayStrategies';
+import { buildProStrategyInputs } from '../../services/proStrategyMarketAdapter';
+import { fetchUpstoxIntradayCandles } from '../../services/upstoxCandleService';
+import type { CandleData } from '../../types/niftyAnalysis';
 import { createPaperTrade, getStoredPaperTrades, savePaperTrades } from '../../services/paperTradingService';
-import { 
-  niftyMarketService 
+import {
+  niftyMarketService
 } from '../../services/niftyApi';
-import { 
-  loadHistoricalSnapshotsList, 
-  loadHistoricalSnapshot, 
+import {
+  loadHistoricalSnapshotsList,
+  loadHistoricalSnapshot,
   saveCurrentSnapshot,
-  getClosestMarketHourSlot 
+  getClosestMarketHourSlot
 } from '../../services/snapshotService';
-import type { 
-  ProcessedOptionRow, 
-  MarketMetrics, 
-  MarketSnapshotRecord, 
+import type {
+  ProcessedOptionRow,
+  MarketMetrics,
+  MarketSnapshotRecord,
   BrokerApiConfig,
   BrokerStatus,
   ConnectionMode,
   TradeSettings
 } from '../../types/optionChain';
 import { applyConditionalHighlights, round2 } from '../../utils/formulas';
-import { 
-  getStoredTradeSettings, 
-  saveStoredTradeSettings, 
-  evaluateAllTradeSignals 
+import {
+  getStoredTradeSettings,
+  saveStoredTradeSettings,
+  evaluateAllTradeSignals
 } from '../../utils/tradeEngine';
 import { getActiveWeeklyExpiryDate, formatExpiryDisplay } from '../../utils/marketSchedule';
 import { CheckCircle2, AlertTriangle, Key } from 'lucide-react';
@@ -96,11 +100,12 @@ export const OptionChainDashboard: React.FC = () => {
   // Trade Engine State (Strict Risk Management: Max SL Points & Risk-to-Reward Ratio)
   const [tradeSettings, setTradeSettings] = useState<TradeSettings>(getStoredTradeSettings());
 
-  // Active Navigation Module Route ('/' vs '/prediction' vs '/previous-close')
+  // Active Navigation Module Route ('/' vs '/prediction' vs '/pro-strategies' vs '/previous-close')
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     const p = window.location.pathname;
     const h = window.location.hash.replace('#', '');
     if (p === '/prediction' || h === '/prediction' || h === 'prediction') return '/prediction';
+    if (p === '/pro-strategies' || h === '/pro-strategies' || h === 'pro-strategies') return '/pro-strategies';
     if (p === '/previous-close' || h === '/previous-close' || h === 'previous-close') return '/previous-close';
     return '/';
   });
@@ -111,6 +116,8 @@ export const OptionChainDashboard: React.FC = () => {
       const h = window.location.hash.replace('#', '');
       if (p === '/prediction' || h === '/prediction' || h === 'prediction') {
         setCurrentRoute('/prediction');
+      } else if (p === '/pro-strategies' || h === '/pro-strategies' || h === 'pro-strategies') {
+        setCurrentRoute('/pro-strategies');
       } else if (p === '/previous-close' || h === '/previous-close' || h === 'previous-close') {
         setCurrentRoute('/previous-close');
       } else {
@@ -124,6 +131,45 @@ export const OptionChainDashboard: React.FC = () => {
       window.removeEventListener('hashchange', handlePopState);
     };
   }, []);
+
+  // Isolated read-only 5m candle fetch & market mapping for Pro Strategy Lab
+  const [proLabCandles, setProLabCandles] = useState<CandleData[]>([]);
+
+  useEffect(() => {
+    if (currentRoute !== '/pro-strategies') return;
+    if (!brokerConfig.enabled || brokerConfig.provider !== 'upstox' || !brokerConfig.apiKey) {
+      return;
+    }
+    let cancelled = false;
+    fetchUpstoxIntradayCandles('NSE_INDEX|Nifty 50', '5minute', brokerConfig.apiKey)
+      .then((res) => {
+        if (!cancelled && res.candles && res.candles.length > 0) {
+          setProLabCandles(res.candles);
+        }
+      })
+      .catch(() => {
+        // Fallback to deterministic session candles inside adapter
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentRoute, brokerConfig.enabled, brokerConfig.provider, brokerConfig.apiKey]);
+
+  const proStrategyInputs = useMemo(() => {
+    if (currentRoute !== '/pro-strategies') {
+      return { underlying: null, optionChain: null, indicators: null };
+    }
+    return buildProStrategyInputs({
+      rows,
+      spotPrice,
+      spotChange,
+      spotChangePercent,
+      metrics,
+      brokerConfig,
+      connectionMode,
+      intradayCandles: proLabCandles,
+    });
+  }, [currentRoute, rows, spotPrice, spotChange, spotChangePercent, metrics, brokerConfig, connectionMode, proLabCandles]);
 
   const handleNavigate = (route: string) => {
     setCurrentRoute(route);
@@ -412,13 +458,12 @@ export const OptionChainDashboard: React.FC = () => {
       {/* Toast Notification Alert */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 animate-fadeIn">
-          <div className={`px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border text-xs font-mono backdrop-blur-xl ${
-            toast.type === 'success' 
-              ? 'bg-emerald-50 dark:bg-emerald-950/90 border-emerald-500 text-emerald-900 dark:text-emerald-200'
-              : toast.type === 'error'
+          <div className={`px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border text-xs font-mono backdrop-blur-xl ${toast.type === 'success'
+            ? 'bg-emerald-50 dark:bg-emerald-950/90 border-emerald-500 text-emerald-900 dark:text-emerald-200'
+            : toast.type === 'error'
               ? 'bg-rose-50 dark:bg-rose-950/90 border-rose-500 text-rose-900 dark:text-rose-200'
               : 'bg-cyan-50 dark:bg-cyan-950/90 border-cyan-500 text-cyan-900 dark:text-cyan-200'
-          }`}>
+            }`}>
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span className="font-semibold">{toast.message}</span>
           </div>
@@ -466,6 +511,15 @@ export const OptionChainDashboard: React.FC = () => {
             metrics={metrics}
             onTradeClick={handlePredictionTrade}
             onNavigateToChain={() => handleNavigate('/')}
+          />
+        </main>
+      ) : currentRoute === '/pro-strategies' ? (
+        <main className="flex-1">
+          <ProIntradayStrategies
+            underlying={proStrategyInputs.underlying}
+            optionChain={proStrategyInputs.optionChain}
+            indicators={proStrategyInputs.indicators}
+            lotSize={65}
           />
         </main>
       ) : currentRoute === '/previous-close' ? (
@@ -533,21 +587,19 @@ export const OptionChainDashboard: React.FC = () => {
                 <span className="font-bold text-slate-700 dark:text-slate-300">Strikes:</span>
                 <button
                   onClick={() => setStrikeFilter('atm500')}
-                  className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                    strikeFilter === 'atm500'
-                      ? 'bg-cyan-500 text-black shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${strikeFilter === 'atm500'
+                    ? 'bg-cyan-500 text-black shadow-xs'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
                 >
                   ATM ±500 ({displayedRowsWithSignals.length} Active Strikes)
                 </button>
                 <button
                   onClick={() => setStrikeFilter('all')}
-                  className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                    strikeFilter === 'all'
-                      ? 'bg-cyan-500 text-black shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${strikeFilter === 'all'
+                    ? 'bg-cyan-500 text-black shadow-xs'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
                 >
                   All ({rowsWithSignals.length} Strikes)
                 </button>
