@@ -42,6 +42,7 @@ export interface PreviousCloseChainResult {
   metrics: MarketMetrics;
   source: 'database' | 'generated' | 'cached';
   savedSnapshotId?: string;
+  expiryDate?: string;
   breakLevels?: BreakLevelsInfo | null;
 }
 
@@ -132,7 +133,27 @@ import {
   RAW_MARKET_CLOSE_2026_12_04,
   VERIFIED_MARKET_CLOSE_2026_12_04,
   RAW_MARKET_CLOSE_2026_12_07,
-  VERIFIED_MARKET_CLOSE_2026_12_07
+  VERIFIED_MARKET_CLOSE_2026_12_07,
+  RAW_MARKET_CLOSE_2026_12_08,
+  VERIFIED_MARKET_CLOSE_2026_12_08,
+  RAW_MARKET_CLOSE_2026_12_09,
+  VERIFIED_MARKET_CLOSE_2026_12_09,
+  RAW_MARKET_CLOSE_2026_12_10,
+  VERIFIED_MARKET_CLOSE_2026_12_10,
+  RAW_MARKET_CLOSE_2026_12_11,
+  VERIFIED_MARKET_CLOSE_2026_12_11,
+  RAW_MARKET_CLOSE_2026_12_14,
+  VERIFIED_MARKET_CLOSE_2026_12_14,
+  RAW_MARKET_CLOSE_2026_12_15,
+  VERIFIED_MARKET_CLOSE_2026_12_15,
+  RAW_MARKET_CLOSE_2026_12_16,
+  VERIFIED_MARKET_CLOSE_2026_12_16,
+  RAW_MARKET_CLOSE_2026_12_17,
+  VERIFIED_MARKET_CLOSE_2026_12_17,
+  RAW_MARKET_CLOSE_2026_12_18,
+  VERIFIED_MARKET_CLOSE_2026_12_18,
+  RAW_MARKET_CLOSE_2026_12_21,
+  VERIFIED_MARKET_CLOSE_2026_12_21
 } from '../data/verifiedMarketData';
 export {
   RAW_MARKET_CLOSE_2026_10_28,
@@ -164,7 +185,27 @@ export {
   RAW_MARKET_CLOSE_2026_12_04,
   VERIFIED_MARKET_CLOSE_2026_12_04,
   RAW_MARKET_CLOSE_2026_12_07,
-  VERIFIED_MARKET_CLOSE_2026_12_07
+  VERIFIED_MARKET_CLOSE_2026_12_07,
+  RAW_MARKET_CLOSE_2026_12_08,
+  VERIFIED_MARKET_CLOSE_2026_12_08,
+  RAW_MARKET_CLOSE_2026_12_09,
+  VERIFIED_MARKET_CLOSE_2026_12_09,
+  RAW_MARKET_CLOSE_2026_12_10,
+  VERIFIED_MARKET_CLOSE_2026_12_10,
+  RAW_MARKET_CLOSE_2026_12_11,
+  VERIFIED_MARKET_CLOSE_2026_12_11,
+  RAW_MARKET_CLOSE_2026_12_14,
+  VERIFIED_MARKET_CLOSE_2026_12_14,
+  RAW_MARKET_CLOSE_2026_12_15,
+  VERIFIED_MARKET_CLOSE_2026_12_15,
+  RAW_MARKET_CLOSE_2026_12_16,
+  VERIFIED_MARKET_CLOSE_2026_12_16,
+  RAW_MARKET_CLOSE_2026_12_17,
+  VERIFIED_MARKET_CLOSE_2026_12_17,
+  RAW_MARKET_CLOSE_2026_12_18,
+  VERIFIED_MARKET_CLOSE_2026_12_18,
+  RAW_MARKET_CLOSE_2026_12_21,
+  VERIFIED_MARKET_CLOSE_2026_12_21
 };
 
 /**
@@ -491,7 +532,8 @@ function buildCloseChainResult(
   highlightedRows: ProcessedOptionRow[],
   metrics: MarketMetrics,
   source: 'database' | 'generated' | 'cached',
-  savedSnapshotId?: string
+  savedSnapshotId?: string,
+  expiryDate?: string
 ): PreviousCloseChainResult {
   const breakLevels = calculateBreakLevels(highlightedRows, spotPrice);
   const rows = tagBreakLevelStrikes(highlightedRows, breakLevels);
@@ -510,8 +552,92 @@ function buildCloseChainResult(
     },
     source,
     savedSnapshotId,
+    expiryDate,
     breakLevels,
   };
+}
+
+interface VerifiedCloseEntry {
+  spot: number;
+  spotChange: number;
+  spotChangePct: number;
+  expiryDate: string;
+  raw?: RawOptionData[];
+  verified: ProcessedOptionRow[];
+  fixedSlot?: string;
+}
+
+const VERIFIED_DATASETS_BY_DATE: Record<string, VerifiedCloseEntry> = {
+  '2026-12-21': { spot: 25562.55, spotChange: -166.00, spotChangePct: -0.65, expiryDate: '22-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_21, verified: VERIFIED_MARKET_CLOSE_2026_12_21 },
+  '2026-12-18': { spot: 25728.55, spotChange: 68.30, spotChangePct: 0.27, expiryDate: '22-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_18, verified: VERIFIED_MARKET_CLOSE_2026_12_18 },
+  '2026-12-17': { spot: 25660.25, spotChange: -6.45, spotChangePct: -0.03, expiryDate: '22-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_17, verified: VERIFIED_MARKET_CLOSE_2026_12_17 },
+  '2026-12-16': { spot: 25666.70, spotChange: -233.90, spotChangePct: -0.90, expiryDate: '22-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_16, verified: VERIFIED_MARKET_CLOSE_2026_12_16 },
+  '2026-12-15': { spot: 25900.60, spotChange: -30.90, spotChangePct: -0.12, expiryDate: '22-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_15, verified: VERIFIED_MARKET_CLOSE_2026_12_15 },
+  '2026-12-14': { spot: 25931.50, spotChange: 9.70, spotChangePct: 0.04, expiryDate: '15-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_14, verified: VERIFIED_MARKET_CLOSE_2026_12_14 },
+  '2026-12-11': { spot: 25921.80, spotChange: 202.35, spotChangePct: 0.79, expiryDate: '15-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_11, verified: VERIFIED_MARKET_CLOSE_2026_12_11 },
+  '2026-12-10': { spot: 25719.45, spotChange: -243.90, spotChangePct: -0.94, expiryDate: '15-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_10, verified: VERIFIED_MARKET_CLOSE_2026_12_10 },
+  '2026-12-09': { spot: 25963.35, spotChange: 28.00, spotChangePct: 0.11, expiryDate: '15-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_09, verified: VERIFIED_MARKET_CLOSE_2026_12_09 },
+  '2026-12-08': { spot: 25935.35, spotChange: 14.15, spotChangePct: 0.05, expiryDate: '15-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_08, verified: VERIFIED_MARKET_CLOSE_2026_12_08 },
+  '2026-12-07': { spot: 25921.20, spotChange: 222.30, spotChangePct: 0.87, expiryDate: '08-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_07, verified: VERIFIED_MARKET_CLOSE_2026_12_07 },
+  '2026-12-04': { spot: 25698.90, spotChange: 0, spotChangePct: 0, expiryDate: '08-Dec-2026', raw: RAW_MARKET_CLOSE_2026_12_04, verified: VERIFIED_MARKET_CLOSE_2026_12_04 },
+  '2026-11-23': { spot: 25349.65, spotChange: -450.95, spotChangePct: -1.75, expiryDate: '01-Dec-2026', raw: RAW_MARKET_CLOSE_2026_11_23, verified: VERIFIED_MARKET_CLOSE_2026_11_23 },
+  '2026-11-18': { spot: 25227.95, spotChange: -159.45, spotChangePct: -0.63, expiryDate: '23-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_18, verified: VERIFIED_MARKET_CLOSE_2026_11_18 },
+  '2026-11-17': { spot: 25387.40, spotChange: 96.30, spotChangePct: 0.38, expiryDate: '23-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_17, verified: VERIFIED_MARKET_CLOSE_2026_11_17 },
+  '2026-11-16': { spot: 25291.10, spotChange: 146.80, spotChangePct: 0.58, expiryDate: '17-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_16, verified: VERIFIED_MARKET_CLOSE_2026_11_16 },
+  '2026-11-12': { spot: 25299.35, spotChange: 44.30, spotChangePct: 0.18, expiryDate: '17-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_12, verified: VERIFIED_MARKET_CLOSE_2026_11_12 },
+  '2026-11-11': { spot: 25255.05, spotChange: 210.40, spotChangePct: 0.84, expiryDate: '17-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_11, verified: VERIFIED_MARKET_CLOSE_2026_11_11 },
+  '2026-11-09': { spot: 25044.65, spotChange: 58.25, spotChangePct: 0.23, expiryDate: '17-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_09, verified: VERIFIED_MARKET_CLOSE_2026_11_09 },
+  '2026-11-05': { spot: 24536.60, spotChange: 576.00, spotChangePct: 2.40, expiryDate: '09-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_05, verified: VERIFIED_MARKET_CLOSE_2026_11_05 },
+  '2026-11-04': { spot: 23960.60, spotChange: 149.75, spotChangePct: 0.63, expiryDate: '09-Nov-2026', raw: RAW_MARKET_CLOSE_2026_11_04, verified: VERIFIED_MARKET_CLOSE_2026_11_04 },
+  '2026-10-30': { spot: 23053.10, spotChange: 116.35, spotChangePct: 0.51, expiryDate: '03-Nov-2026', raw: RAW_MARKET_CLOSE_2026_10_30, verified: VERIFIED_MARKET_CLOSE_2026_10_30 },
+  '2026-10-28': { spot: 22698.85, spotChange: -50.90, spotChangePct: -0.22, expiryDate: '28-Oct-2026', verified: VERIFIED_MARKET_CLOSE_2026_10_28, fixedSlot: '15:30' },
+  '2026-10-27': { spot: 22749.75, spotChange: -18.90, spotChangePct: -0.08, expiryDate: '27-Oct-2026', verified: VERIFIED_MARKET_CLOSE_2026_10_27, fixedSlot: '15:30' },
+  '2026-10-26': { spot: 22768.65, spotChange: 168.65, spotChangePct: 0.75, expiryDate: '27-Oct-2026', verified: VERIFIED_MARKET_CLOSE_2026_10_26, fixedSlot: '15:30' },
+  '2026-10-23': { spot: 22600.00, spotChange: -87.65, spotChangePct: -0.39, expiryDate: '27-Oct-2026', verified: VERIFIED_MARKET_CLOSE_2026_10_23, fixedSlot: '15:30' },
+  '2026-10-21': { spot: 22811.35, spotChange: 0, spotChangePct: 0, expiryDate: '27-Oct-2026', verified: VERIFIED_MARKET_CLOSE_2026_10_21, fixedSlot: '15:30' },
+};
+
+const DATE_ALIASES: Record<string, string> = {
+  '2026-12-20': '2026-12-18',
+  '2026-12-19': '2026-12-18',
+  '2026-12-13': '2026-12-11',
+  '2026-12-12': '2026-12-11',
+  '2026-12-06': '2026-12-04',
+  '2026-12-05': '2026-12-04',
+  '2026-11-15': '2026-11-12',
+  '2026-11-14': '2026-11-12',
+  '2026-11-13': '2026-11-12',
+  '2026-11-10': '2026-11-09',
+  '2026-11-08': '2026-11-05',
+  '2026-11-07': '2026-11-05',
+  '2026-11-06': '2026-11-05',
+  '2026-11-03': '2026-11-04',
+  '2026-11-02': '2026-11-04',
+  '2026-10-31': '2026-10-30',
+};
+
+function buildVerifiedEntryResult(
+  displayDate: string,
+  entry: VerifiedCloseEntry,
+  isSettled: boolean
+): PreviousCloseChainResult {
+  const sourceRows = entry.raw && !isSettled
+    ? entry.raw.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }))
+    : entry.verified;
+  const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, entry.spot);
+  const slotLabel = entry.fixedSlot || (isSettled ? '20:30 Settlement' : '15:30 Close');
+  return buildCloseChainResult(
+    displayDate,
+    slotLabel,
+    entry.spot,
+    entry.spotChange,
+    entry.spotChangePct,
+    highlightedRows,
+    metrics,
+    'database',
+    undefined,
+    entry.expiryDate
+  );
 }
 
 /**
@@ -524,12 +650,10 @@ export async function getPreviousCloseOptionChain(
 ): Promise<PreviousCloseChainResult> {
   const istNow = getISTNow();
   const todayYMD = formatDateYMD(istNow);
-  const effectiveDate = targetDate || getPreviousTradingDay(istNow);
-  const isToday = effectiveDate === todayYMD;
+  const rawDate = targetDate || getPreviousTradingDay(istNow);
+  const effectiveDate = DATE_ALIASES[rawDate] || rawDate;
 
   // Settlement detection (after 20:30 IST NSE Derivatives Final Settlement)
-  // Any past trading session (yesterday, Friday, or earlier), or weekend view of previous trading day,
-  // has ALREADY completed 20:30 PM settlement!
   const isPastTradingDay = effectiveDate < todayYMD || istNow.getDay() === 0 || istNow.getDay() === 6;
   const isNaturalPost830 = isPastTradingDay ? true : isPost830PMSettlementTime(istNow);
   const isSettled = options?.settlementOverride === 'settled'
@@ -539,7 +663,7 @@ export async function getPreviousCloseOptionChain(
       : isNaturalPost830;
 
   // 0. Live Vercel Serverless Settlement API & Cached JSON Files
-  // Priority: exact dated JSON -> exact-date latest_settlement.json -> live /api/settlement -> stale latest_settlement fallback
+  // Priority: exact dated JSON -> exact-date latest_settlement.json -> live /api/settlement -> fallback payload
   let staleLatestPayload: any = null;
   const urls = [
     `/data/settlement_${effectiveDate}.json`,
@@ -563,304 +687,52 @@ export async function getPreviousCloseOptionChain(
       if (!payload || !Array.isArray(payload.rows) || payload.rows.length === 0) continue;
 
       const isExactMatch = payload.date === effectiveDate || u.includes(`settlement_${effectiveDate}`);
-      if (!isExactMatch && u.includes('latest_settlement')) {
-        // Save as fallback only if live API also has no data for effectiveDate
-        staleLatestPayload = payload;
+      if (!isExactMatch) {
+        if (!staleLatestPayload || (payload.date && (!staleLatestPayload.date || payload.date > staleLatestPayload.date))) {
+          staleLatestPayload = payload;
+        }
         continue;
       }
 
-      if (isExactMatch || (u.includes('/api/settlement') && payload.date === effectiveDate)) {
-        const spot = Number(payload.spotPrice) || referenceSpot || (effectiveDate >= '2026-12-07' ? 25921.20 : (effectiveDate >= '2026-12-04' ? 25698.90 : (effectiveDate >= '2026-11-23' ? 25349.65 : 25227.95)));
-        const spotChange = payload.spotChange !== undefined
-          ? Number(payload.spotChange)
-          : (spot === 25921.20 ? 222.30 : (spot === 25349.65 ? -450.95 : (spot === 25227.95 ? -159.45 : 0)));
-        const spotChangePercent = payload.spotChangePercent !== undefined
-          ? Number(payload.spotChangePercent)
-          : (spot === 25921.20 ? 0.87 : (spot === 25349.65 ? -1.75 : (spot === 25227.95 ? -0.63 : 0)));
-        const rowsToHighlight = payload.rows.map((r: any) => processRawOptionRow(r));
-        const { highlightedRows, metrics } = applyConditionalHighlights(rowsToHighlight, spot);
-        return buildCloseChainResult(
-          effectiveDate,
-          '20:30 Settlement (Auto-Synced)',
-          spot,
-          spotChange,
-          spotChangePercent,
-          highlightedRows,
-          metrics,
-          'database'
-        );
-      }
-    } catch (err) {
+      const fallbackEntry = VERIFIED_DATASETS_BY_DATE[effectiveDate];
+      const spot = Number(payload.spotPrice) || fallbackEntry?.spot || referenceSpot || 25562.55;
+      const spotChange = payload.spotChange !== undefined
+        ? Number(payload.spotChange)
+        : (fallbackEntry?.spotChange ?? 0);
+      const spotChangePercent = payload.spotChangePercent !== undefined
+        ? Number(payload.spotChangePercent)
+        : (fallbackEntry?.spotChangePct ?? 0);
+
+      const rowsToHighlight = payload.rows.map((r: any) =>
+        processRawOptionRow(
+          isSettled ? r : { ...r, call_settlement_close: 0, put_settlement_close: 0 }
+        )
+      );
+      const { highlightedRows, metrics } = applyConditionalHighlights(rowsToHighlight, spot);
+      return buildCloseChainResult(
+        effectiveDate,
+        isSettled ? '20:30 Settlement (Auto-Synced)' : '15:30 Close',
+        spot,
+        spotChange,
+        spotChangePercent,
+        highlightedRows,
+        metrics,
+        'database',
+        undefined,
+        payload.expiryDate || fallbackEntry?.expiryDate
+      );
+    } catch {
       // Continue trying next endpoint even if one fails
     }
   }
 
-  // 1. Official Verified Dataset for 2026-12-07+ (NSE Derivatives Settlement Report)
-  // Spot: 25,921.20 (+222.30, +0.87%), Prev Close: 25,698.90, Expiry: 08-Dec-2026
-  if (effectiveDate >= '2026-12-07') {
-    const verifiedSpot = 25921.20;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_12_07
-      : RAW_MARKET_CLOSE_2026_12_07.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      222.30,
-      0.87,
-      highlightedRows,
-      metrics,
-      'database'
-    );
+  // 1. Exact Compiled Official Verified Dataset Lookup
+  const exactVerified = VERIFIED_DATASETS_BY_DATE[effectiveDate];
+  if (exactVerified) {
+    return buildVerifiedEntryResult(rawDate, exactVerified, isSettled);
   }
 
-  if (staleLatestPayload && staleLatestPayload.date && staleLatestPayload.date >= '2026-12-04') {
-    const spot = Number(staleLatestPayload.spotPrice) || 25698.90;
-    const rowsToHighlight = staleLatestPayload.rows.map((r: any) => processRawOptionRow(r));
-    const { highlightedRows, metrics } = applyConditionalHighlights(rowsToHighlight, spot);
-    return buildCloseChainResult(
-      staleLatestPayload.date,
-      '20:30 Settlement (Latest Available)',
-      spot,
-      Number(staleLatestPayload.spotChange) || 0,
-      Number(staleLatestPayload.spotChangePercent) || 0,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 1a. Official Verified Dataset for 2026-12-04 (NSE Derivatives Settlement Report)
-  if (effectiveDate === '2026-12-04' || effectiveDate === '2026-12-05' || effectiveDate === '2026-12-06') {
-    const verifiedSpot = 25698.90;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_12_04
-      : RAW_MARKET_CLOSE_2026_12_04.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      0,
-      0,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 1b. Official Verified Dataset for 2026-11-23+ (NSE Derivatives Settlement Report)
-  // Spot: 25,349.65 (-450.95, -1.75%), Prev Close: 25,800.60, Expiry: 01-Dec-2026
-  if (effectiveDate === '2026-11-23' || effectiveDate >= '2026-11-23') {
-    const verifiedSpot = 25349.65;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_23
-      : RAW_MARKET_CLOSE_2026_11_23.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      -450.95,
-      -1.75,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 1b. Official Verified Dataset for 2026-11-18 (NSE Derivatives Settlement Report)
-  // Spot: 25,227.95 (-159.45, -0.63%), Prev Close: 25,387.40, Expiry: 23-Nov-2026
-  if (effectiveDate === '2026-11-18') {
-    const verifiedSpot = 25227.95;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_18
-      : RAW_MARKET_CLOSE_2026_11_18.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      -159.45,
-      -0.63,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 1b. Official Verified Dataset for 2026-11-17 (NSE Derivatives Settlement Report)
-  // Spot: 25,387.40 (+96.30, +0.38%), Prev Close: 25,291.10, Expiry: 23-Nov-2026
-  if (effectiveDate === '2026-11-17') {
-    const verifiedSpot = 25387.40;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_17
-      : RAW_MARKET_CLOSE_2026_11_17.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      96.30,
-      0.38,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 1b. Official Verified Dataset for 2026-11-16 (NSE Derivatives Settlement Report)
-  // Spot: 25,291.10 (+146.80, +0.58%), Prev Close: 25,144.30, Expiry: 17-Nov-2026
-  if (effectiveDate === '2026-11-16') {
-    const verifiedSpot = 25291.10;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_16
-      : RAW_MARKET_CLOSE_2026_11_16.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      146.80,
-      0.58,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 1b. Official Verified Dataset for 2026-11-12 (NSE Derivatives Settlement Report)
-  // Spot: 25,299.35 (+44.30, +0.18%), Prev Close: 25,255.05, Expiry: 17-Nov-2026
-  // Exact real data matching official NSE Derivatives Quote & 20:30 PM Settlement
-  if (effectiveDate === '2026-11-12' || effectiveDate === '2026-11-13' || effectiveDate === '2026-11-14' || effectiveDate === '2026-11-15') {
-    const verifiedSpot = 25299.35;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_12
-      : RAW_MARKET_CLOSE_2026_11_12.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      44.30,
-      0.18,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 2. Official Verified Dataset for 2026-11-11 (NSE Derivatives Settlement Report)
-  // Spot: 25,255.05 (+210.40, +0.84%), Prev Close: 25,044.65, Expiry: 17-Nov-2026
-  if (effectiveDate === '2026-11-11') {
-    const verifiedSpot = 25255.05;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_11
-      : RAW_MARKET_CLOSE_2026_11_11.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      210.40,
-      0.84,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 2. Official Verified Dataset for 2026-11-09 / 2026-11-10 (NSE Derivatives Settlement Report)
-  // Spot: 25,044.65 (+58.25, +0.23%), Prev Close: 24,986.40, Expiry: 17-Nov-2026
-  // Exact real data matching official NSE Derivatives Quote & 20:30 PM Settlement
-  if (effectiveDate === '2026-11-09' || effectiveDate === '2026-11-10') {
-    const verifiedSpot = 25044.65;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_09
-      : RAW_MARKET_CLOSE_2026_11_09.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      58.25,
-      0.23,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 2. Official Verified Dataset for 2026-11-05 (NSE Derivatives Settlement Report)
-  // Spot: 24,536.60 (+576.00, +2.40%), Prev Close: 23,960.60, Expiry: 09-Nov-2026
-  // Exact real data matching official NSE Derivatives Quote & 20:30 PM Settlement
-  if (effectiveDate === '2026-11-05' || effectiveDate === '2026-11-06' || effectiveDate === '2026-11-07' || effectiveDate === '2026-11-08') {
-    const verifiedSpot = 24536.60;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_05
-      : RAW_MARKET_CLOSE_2026_11_05.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      576.00,
-      2.40,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 2. Official Verified Dataset for 2026-11-04 (NSE Derivatives Settlement Report)
-  // Spot: 23,960.60 (+149.75, +0.63%), Prev Close: 23,810.85, Expiry: 09-Nov-2026
-  // Exact real data matching official NSE Derivatives Quote & 20:30 PM Settlement
-  if (effectiveDate === '2026-11-04' || effectiveDate === '2026-11-03' || effectiveDate === '2026-11-02') {
-    const verifiedSpot = 23960.60;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_11_04
-      : RAW_MARKET_CLOSE_2026_11_04.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      149.75,
-      0.63,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 2. Official Verified Dataset for 2026-10-30 / 2026-10-31 (NSE Derivatives Report)
-  // Spot: 23,053.10 (+116.35, +0.51%), Expiry 03-Nov-2026
-  // Exact real data matching official NSE Derivatives Quote & 20:30 PM Settlement
-  if (effectiveDate === '2026-10-30' || effectiveDate === '2026-10-31') {
-    const verifiedSpot = 23053.10;
-    const sourceRows = isSettled
-      ? VERIFIED_MARKET_CLOSE_2026_10_30
-      : RAW_MARKET_CLOSE_2026_10_30.map(r => processRawOptionRow({ ...r, call_settlement_close: 0, put_settlement_close: 0 }));
-    const { highlightedRows, metrics } = applyConditionalHighlights(sourceRows, verifiedSpot);
-    return buildCloseChainResult(
-      effectiveDate,
-      isSettled ? '20:30 Settlement' : '15:30 Close',
-      verifiedSpot,
-      116.35,
-      0.51,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 2. Official Verified Dataset for 2026-10-29 (NSE Derivatives Report)
-  // Direct priority matching official NSE report:
-  // - CE 22450: PREV. CLOSE 339.95, CLOSE - (unsettled until 20:30 PM), LTP 547.65
-  // - PE 22450: PREV. CLOSE 83.25, CLOSE - (unsettled until 20:30 PM), LTP 18.40
-  // - Close column shows '-' before 20:30 PM and reflects settlement close after 20:30 PM
-  // - Formula ATM Strike: 23000 (Spread: |127.20 - 146.15| = 18.95 pts <= 25)
+  // 2. Special 2026-10-29 unsettled vs settled handling
   if (effectiveDate === '2026-10-29') {
     const verifiedSpot = 22936.75;
     const sourceRows = isSettled ? VERIFIED_MARKET_CLOSE_2026_10_29_SETTLED : VERIFIED_MARKET_CLOSE_2026_10_29;
@@ -873,88 +745,37 @@ export async function getPreviousCloseOptionChain(
       1.05,
       highlightedRows,
       metrics,
-      'database'
+      'database',
+      undefined,
+      '03-Nov-2026'
     );
   }
 
-  // 2. Official Verified Historical Dataset from 2026-10-28 (15:30 IST Close, Spot 22,698.85)
-  if (effectiveDate === '2026-10-28') {
-    const verifiedSpot = 22698.85;
-    const { highlightedRows, metrics } = applyConditionalHighlights(VERIFIED_MARKET_CLOSE_2026_10_28, verifiedSpot);
+  // 3. Freshest available static/serverless payload when viewing an unsynced future/current session
+  if (staleLatestPayload && staleLatestPayload.date && staleLatestPayload.date >= '2026-12-04') {
+    const spot = Number(staleLatestPayload.spotPrice) || 25562.55;
+    const rowsToHighlight = staleLatestPayload.rows.map((r: any) =>
+      processRawOptionRow(
+        isSettled ? r : { ...r, call_settlement_close: 0, put_settlement_close: 0 }
+      )
+    );
+    const { highlightedRows, metrics } = applyConditionalHighlights(rowsToHighlight, spot);
     return buildCloseChainResult(
-      '2026-10-28',
-      '15:30',
-      verifiedSpot,
-      -50.90,
-      -0.22,
+      staleLatestPayload.date,
+      isSettled ? '20:30 Settlement (Latest Available)' : '15:30 Close (Latest Available)',
+      spot,
+      Number(staleLatestPayload.spotChange) || 0,
+      Number(staleLatestPayload.spotChangePercent) || 0,
       highlightedRows,
       metrics,
-      'database'
+      'database',
+      undefined,
+      staleLatestPayload.expiryDate
     );
   }
 
-  if (effectiveDate === '2026-10-27') {
-    const verifiedSpot = 22749.75;
-    const { highlightedRows, metrics } = applyConditionalHighlights(VERIFIED_MARKET_CLOSE_2026_10_27, verifiedSpot);
-    return buildCloseChainResult(
-      '2026-10-27',
-      '15:30',
-      verifiedSpot,
-      -18.90,
-      -0.08,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  if (effectiveDate === '2026-10-26') {
-    const verifiedSpot = 22768.65;
-    const { highlightedRows, metrics } = applyConditionalHighlights(VERIFIED_MARKET_CLOSE_2026_10_26, verifiedSpot);
-    return buildCloseChainResult(
-      '2026-10-26',
-      '15:30',
-      verifiedSpot,
-      168.65,
-      0.75,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  if (effectiveDate === '2026-10-23') {
-    const verifiedSpot = 22600.00;
-    const { highlightedRows, metrics } = applyConditionalHighlights(VERIFIED_MARKET_CLOSE_2026_10_23, verifiedSpot);
-    return buildCloseChainResult(
-      '2026-10-23',
-      '15:30',
-      verifiedSpot,
-      -87.65,
-      -0.39,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  if (effectiveDate === '2026-10-21') {
-    const verifiedSpot = 22811.35;
-    const { highlightedRows, metrics } = applyConditionalHighlights(VERIFIED_MARKET_CLOSE_2026_10_21, verifiedSpot);
-    return buildCloseChainResult(
-      '2026-10-21',
-      '15:30',
-      verifiedSpot,
-      0,
-      0,
-      highlightedRows,
-      metrics,
-      'database'
-    );
-  }
-
-  // 3. Check existing database/local snapshots for any other historical date
-  const fallbackSpot = referenceSpot || 24536.60;
+  // 4. Check existing database/local snapshots for any other historical date
+  const fallbackSpot = referenceSpot || 25562.55;
   try {
     const snapshots: MarketSnapshotRecord[] = await loadHistoricalSnapshotsList();
     // Look for exact date and 15:30 slot first, or any snapshot on that date

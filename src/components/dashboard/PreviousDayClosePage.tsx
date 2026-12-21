@@ -40,6 +40,11 @@ import {
   PreviousCloseChainResult,
   MarketCloseStatusInfo 
 } from '../../services/previousCloseService';
+import {
+  KNOWN_WEEKLY_EXPIRIES,
+  formatExpiryDisplay,
+  getActiveWeeklyExpiryDate,
+} from '../../utils/marketSchedule';
 import { autoSyncService, AutoSyncStatus } from '../../services/autoSyncService';
 import { OptionChainDesktopTable, TableFontSize } from '../table/OptionChainDesktopTable';
 import { OptionChainMobileTable } from '../table/OptionChainMobileTable';
@@ -180,35 +185,57 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
 
   // Cache key ref to ensure we load exactly once per date/mode and never blink or re-fetch on background ticks
   const loadedKeyRef = React.useRef<string>('');
-  const [selectedExpiry, setSelectedExpiry] = useState<string>('08-Dec-2026');
+  const [selectedExpiry, setSelectedExpiry] = useState<string>(() => getActiveWeeklyExpiryDate());
+
+  const expiryDropdownOptions = useMemo(() => {
+    const activeExp = getActiveWeeklyExpiryDate();
+    const todayYmd = formatDateYMD(getISTNow());
+    const formatted = KNOWN_WEEKLY_EXPIRIES
+      .filter((d) => d >= '2026-11-17')
+      .map((ymd) => ({ ymd, label: formatExpiryDisplay(ymd) }));
+    const seen = new Set<string>();
+    const options: Array<{ value: string; label: string }> = [];
+    const addOption = (val: string, tag?: string) => {
+      const clean = formatExpiryDisplay(val);
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      options.push({ value: clean, label: tag ? `${clean} (${tag})` : clean });
+    };
+    addOption(activeExp, 'Current Weekly');
+    for (const item of formatted) {
+      addOption(item.label, item.ymd >= todayYmd ? 'Upcoming' : 'Past Expiry');
+    }
+    if (selectedExpiry) addOption(selectedExpiry);
+    return options;
+  }, [selectedExpiry]);
 
   const loadData = useCallback((forceRefresh = false) => {
-    const isToday = statusInfo.effectiveCloseDate === formatDateYMD(getISTNow());
-    const effectiveSpot = (statusInfo.effectiveCloseDate >= '2026-12-07')
-      ? (referenceSpotPrice || 25921.20)
-      : (statusInfo.effectiveCloseDate >= '2026-12-04')
-        ? (referenceSpotPrice || 25698.90)
-      : (statusInfo.effectiveCloseDate === '2026-11-23' || statusInfo.effectiveCloseDate >= '2026-11-23')
-      ? (referenceSpotPrice || 25349.65)
-      : (statusInfo.effectiveCloseDate === '2026-11-18')
-        ? (referenceSpotPrice || 25227.95)
-      : (statusInfo.effectiveCloseDate === '2026-11-17')
-        ? (referenceSpotPrice || 25387.40)
-      : (statusInfo.effectiveCloseDate === '2026-11-16')
-        ? (referenceSpotPrice || 25291.10)
-        : (statusInfo.effectiveCloseDate === '2026-11-12' || statusInfo.effectiveCloseDate >= '2026-11-12')
-          ? (referenceSpotPrice || 25299.35)
-      : (statusInfo.effectiveCloseDate === '2026-11-11')
-        ? (referenceSpotPrice || 25255.05)
-        : (statusInfo.effectiveCloseDate === '2026-11-09' || statusInfo.effectiveCloseDate === '2026-11-10')
-          ? (referenceSpotPrice || 25044.65)
-          : (statusInfo.effectiveCloseDate === '2026-11-05' || statusInfo.effectiveCloseDate >= '2026-11-05')
-            ? 24536.60
-            : (statusInfo.effectiveCloseDate === '2026-11-04' || statusInfo.effectiveCloseDate >= '2026-11-01')
-              ? 23960.60
-              : (statusInfo.effectiveCloseDate === '2026-10-30' || statusInfo.effectiveCloseDate === '2026-10-31')
-                ? 23053.10
-                : (statusInfo.effectiveCloseDate === '2026-10-29' ? 22936.75 : (referenceSpotPrice || 25299.35));
+    const spotHintByDate: Record<string, number> = {
+      '2026-12-21': 25562.55,
+      '2026-12-18': 25728.55,
+      '2026-12-17': 25660.25,
+      '2026-12-16': 25666.70,
+      '2026-12-15': 25900.60,
+      '2026-12-14': 25931.50,
+      '2026-12-11': 25921.80,
+      '2026-12-10': 25719.45,
+      '2026-12-09': 25963.35,
+      '2026-12-08': 25935.35,
+      '2026-12-07': 25921.20,
+      '2026-12-04': 25698.90,
+      '2026-11-23': 25349.65,
+      '2026-11-18': 25227.95,
+      '2026-11-17': 25387.40,
+      '2026-11-16': 25291.10,
+      '2026-11-12': 25299.35,
+      '2026-11-11': 25255.05,
+      '2026-11-09': 25044.65,
+      '2026-11-05': 24536.60,
+      '2026-11-04': 23960.60,
+      '2026-10-30': 23053.10,
+      '2026-10-29': 22936.75,
+    };
+    const effectiveSpot = spotHintByDate[statusInfo.effectiveCloseDate] || referenceSpotPrice || 25562.55;
     const modeKey = `${statusInfo.effectiveCloseDate}_${forcedMode}_${customDate}_${sessionView}_${settlementMode}`;
 
     if (forceRefresh) {
@@ -233,6 +260,10 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
     })
       .then((res) => {
         setDataResult(res);
+        if (res.expiryDate) {
+          const cleanExp = formatExpiryDisplay(res.expiryDate);
+          if (cleanExp) setSelectedExpiry(cleanExp);
+        }
         setLoading(false);
       })
       .catch((err: any) => {
@@ -530,11 +561,11 @@ export const PreviousDayClosePage: React.FC<PreviousDayClosePageProps> = ({
                 className="bg-transparent text-xs font-bold font-mono text-cyan-600 dark:text-cyan-400 cursor-pointer focus:outline-none"
                 title="Select active contract expiry date or click to sync"
               >
-                <option value="08-Dec-2026">08-Dec-2026 (Current Weekly)</option>
-                <option value="15-Dec-2026">15-Dec-2026 (Next Weekly)</option>
-                <option value="22-Dec-2026">22-Dec-2026 (Weekly)</option>
-                <option value="29-Dec-2026">29-Dec-2026 (Monthly)</option>
-                <option value="01-Dec-2026">01-Dec-2026 (Past Expiry)</option>
+                {expiryDropdownOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 

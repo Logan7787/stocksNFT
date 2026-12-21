@@ -16,6 +16,18 @@ import {
 } from '../utils/formulas';
 import { fetchNseLiveOptionChain, parseNseDerivativesReport } from './nseService';
 import { 
+  VERIFIED_MARKET_CLOSE_2026_12_21,
+  VERIFIED_MARKET_CLOSE_2026_12_18,
+  VERIFIED_MARKET_CLOSE_2026_12_17,
+  VERIFIED_MARKET_CLOSE_2026_12_16,
+  VERIFIED_MARKET_CLOSE_2026_12_15,
+  VERIFIED_MARKET_CLOSE_2026_12_14,
+  VERIFIED_MARKET_CLOSE_2026_12_11,
+  VERIFIED_MARKET_CLOSE_2026_12_10,
+  VERIFIED_MARKET_CLOSE_2026_12_09,
+  VERIFIED_MARKET_CLOSE_2026_12_08,
+  VERIFIED_MARKET_CLOSE_2026_12_07,
+  VERIFIED_MARKET_CLOSE_2026_12_04,
   VERIFIED_MARKET_CLOSE_2026_11_23,
   VERIFIED_MARKET_CLOSE_2026_11_18,
   VERIFIED_MARKET_CLOSE_2026_11_17,
@@ -226,8 +238,11 @@ class AutoSyncService {
             },
           });
           if (res.ok) {
+            const contentType = res.headers.get('content-type') || '';
+            if (contentType.includes('text/html')) continue;
             const payload = await res.json();
-            if (payload && (payload.date === effectiveDate || u.includes(effectiveDate) || u.includes('latest_settlement')) && Array.isArray(payload.rows) && payload.rows.length > 0) {
+            const isExactMatch = payload && payload.date === effectiveDate;
+            if (payload && (isExactMatch || (u.includes(effectiveDate) && !payload.date)) && Array.isArray(payload.rows) && payload.rows.length > 0) {
               closingSpot = Number(payload.spotPrice) || closingSpot;
               spotChange = payload.spotChange !== undefined ? Number(payload.spotChange) : spotChange;
               spotChangePct = payload.spotChangePercent !== undefined ? Number(payload.spotChangePercent) : spotChangePct;
@@ -242,9 +257,33 @@ class AutoSyncService {
         console.warn('[AutoSync] Static file check notice:', fileErr);
       }
 
-      // 0b. Check if target date matches official verified report
+      // 0b. Check if target date matches official verified report (exact date match)
       if (finalRows.length === 0) {
-        if (effectiveDate === '2026-11-23' || effectiveDate >= '2026-11-23') {
+        if (effectiveDate === '2026-12-21') {
+          closingSpot = 25562.55; spotChange = -166.00; spotChangePct = -0.65; finalRows = VERIFIED_MARKET_CLOSE_2026_12_21;
+        } else if (effectiveDate === '2026-12-18') {
+          closingSpot = 25728.55; spotChange = 68.30; spotChangePct = 0.27; finalRows = VERIFIED_MARKET_CLOSE_2026_12_18;
+        } else if (effectiveDate === '2026-12-17') {
+          closingSpot = 25660.25; spotChange = -6.45; spotChangePct = -0.03; finalRows = VERIFIED_MARKET_CLOSE_2026_12_17;
+        } else if (effectiveDate === '2026-12-16') {
+          closingSpot = 25666.70; spotChange = -233.90; spotChangePct = -0.90; finalRows = VERIFIED_MARKET_CLOSE_2026_12_16;
+        } else if (effectiveDate === '2026-12-15') {
+          closingSpot = 25900.60; spotChange = -30.90; spotChangePct = -0.12; finalRows = VERIFIED_MARKET_CLOSE_2026_12_15;
+        } else if (effectiveDate === '2026-12-14') {
+          closingSpot = 25931.50; spotChange = 9.70; spotChangePct = 0.04; finalRows = VERIFIED_MARKET_CLOSE_2026_12_14;
+        } else if (effectiveDate === '2026-12-11') {
+          closingSpot = 25921.80; spotChange = 202.35; spotChangePct = 0.79; finalRows = VERIFIED_MARKET_CLOSE_2026_12_11;
+        } else if (effectiveDate === '2026-12-10') {
+          closingSpot = 25719.45; spotChange = -243.90; spotChangePct = -0.94; finalRows = VERIFIED_MARKET_CLOSE_2026_12_10;
+        } else if (effectiveDate === '2026-12-09') {
+          closingSpot = 25963.35; spotChange = 28.00; spotChangePct = 0.11; finalRows = VERIFIED_MARKET_CLOSE_2026_12_09;
+        } else if (effectiveDate === '2026-12-08') {
+          closingSpot = 25935.35; spotChange = 14.15; spotChangePct = 0.05; finalRows = VERIFIED_MARKET_CLOSE_2026_12_08;
+        } else if (effectiveDate === '2026-12-07') {
+          closingSpot = 25921.20; spotChange = 222.30; spotChangePct = 0.87; finalRows = VERIFIED_MARKET_CLOSE_2026_12_07;
+        } else if (effectiveDate === '2026-12-04') {
+          closingSpot = 25698.90; spotChange = 0; spotChangePct = 0; finalRows = VERIFIED_MARKET_CLOSE_2026_12_04;
+        } else if (effectiveDate === '2026-11-23') {
           closingSpot = 25349.65;
           spotChange = -450.95;
           spotChangePct = -1.75;
@@ -465,7 +504,7 @@ class AutoSyncService {
           put_ltp: (r.put_ltp && r.put_ltp > 0) ? r.put_ltp : r.put_close,
           put_volume: r.put_volume,
         }));
-        niftyMarketService.applyRetrievedOptionChain(closingSpot, 22749.75, rawFromFinal);
+        niftyMarketService.applyRetrievedOptionChain(closingSpot, round2(closingSpot - spotChange), rawFromFinal);
       }
 
       // 5. Update Status

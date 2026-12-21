@@ -23,6 +23,8 @@ import {
 import { retrieveNseOptionDataWithSummary, NseRetrieveResult } from '../../services/nseService';
 import { niftyMarketService } from '../../services/niftyApi';
 import { saveCurrentSnapshot, getClosestMarketHourSlot } from '../../services/snapshotService';
+import { formatDateYMD, getISTNow, getPreviousTradingDay } from '../../services/previousCloseService';
+import { KNOWN_WEEKLY_EXPIRIES, formatExpiryDisplay, getActiveWeeklyExpiryDate } from '../../utils/marketSchedule';
 import type { ProcessedOptionRow } from '../../types/optionChain';
 
 interface NseDataRetrieveModalProps {
@@ -41,23 +43,34 @@ export const NseDataRetrieveModal: React.FC<NseDataRetrieveModalProps> = ({
   onApplyToLiveChain,
   onApplyToClosePage,
   onToast,
-  initialExpiry = '01-Dec-2026',
-  initialDate = '2026-11-23',
+  initialExpiry,
+  initialDate,
 }) => {
+  const defaultExpiry = initialExpiry || getActiveWeeklyExpiryDate();
+  const defaultDate = initialDate || formatDateYMD(getISTNow());
   const [loading, setLoading] = useState<boolean>(true);
   const [dataResult, setDataResult] = useState<NseRetrieveResult | null>(null);
-  const [selectedExpiry, setSelectedExpiry] = useState<string>(initialExpiry);
-  const [selectedDate, setSelectedDate] = useState<string>(initialDate);
+  const [selectedExpiry, setSelectedExpiry] = useState<string>(defaultExpiry);
+  const [selectedDate, setSelectedDate] = useState<string>(defaultDate);
   const [strikeFilter, setStrikeFilter] = useState<'atm500' | 'atm1000' | 'all'>('atm500');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSavingDb, setIsSavingDb] = useState<boolean>(false);
 
-  // Available expiries list
+  // Available expiries & recent settlement date options
   const availableExpiries = useMemo(() => {
-    const defaultList = ['01-Dec-2026', '26-Nov-2026', '08-Dec-2026', '15-Dec-2026', '23-Nov-2026'];
+    const recentKnown = KNOWN_WEEKLY_EXPIRIES.filter((d) => d >= '2026-12-01').map((d) => formatExpiryDisplay(d));
     const fromApi = dataResult?.availableExpiries || [];
-    return Array.from(new Set([selectedExpiry, ...fromApi, ...defaultList]));
+    return Array.from(new Set([selectedExpiry, ...fromApi, ...recentKnown]));
   }, [dataResult?.availableExpiries, selectedExpiry]);
+
+  const recentSettlementDates = useMemo(() => {
+    const istNow = getISTNow();
+    const today = formatDateYMD(istNow);
+    const prev1 = getPreviousTradingDay(istNow);
+    const prev1Date = new Date(`${prev1}T12:00:00Z`);
+    const prev2 = getPreviousTradingDay(prev1Date);
+    return Array.from(new Set([selectedDate, today, prev1, prev2])).filter(Boolean);
+  }, [selectedDate]);
 
   // Fetch or retrieve data whenever modal opens or expiry/date is changed
   const fetchData = async (exp?: string, dt?: string) => {
@@ -86,9 +99,13 @@ export const NseDataRetrieveModal: React.FC<NseDataRetrieveModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      fetchData(selectedExpiry, selectedDate);
+      const exp = initialExpiry || getActiveWeeklyExpiryDate();
+      const dt = initialDate || formatDateYMD(getISTNow());
+      setSelectedExpiry(exp);
+      setSelectedDate(dt);
+      fetchData(exp, dt);
     }
-  }, [isOpen]);
+  }, [isOpen, initialExpiry, initialDate]);
 
   // Derived filtered rows
   const displayedRows = useMemo(() => {
@@ -248,7 +265,7 @@ export const NseDataRetrieveModal: React.FC<NseDataRetrieveModalProps> = ({
                 Mark Expiry:
               </span>
               <div className="flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-0.5 shadow-xs">
-                {['01-Dec-2026', '26-Nov-2026', '23-Nov-2026'].map((exp) => (
+                {availableExpiries.slice(0, 3).map((exp, idx) => (
                   <button
                     key={exp}
                     onClick={() => handleSelectExpiry(exp)}
@@ -258,7 +275,7 @@ export const NseDataRetrieveModal: React.FC<NseDataRetrieveModalProps> = ({
                         : 'text-slate-600 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800'
                     }`}
                   >
-                    {exp} {exp === '01-Dec-2026' ? '(Weekly)' : exp === '26-Nov-2026' ? '(Monthly)' : '(Past)'}
+                    {exp} {idx === 0 ? '(Active)' : '(Next)'}
                   </button>
                 ))}
                 {/* Full dropdown for any other expiry */}
@@ -288,9 +305,11 @@ export const NseDataRetrieveModal: React.FC<NseDataRetrieveModalProps> = ({
                 }}
                 className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-bold rounded-xl px-2.5 py-1 text-xs cursor-pointer focus:outline-none shadow-xs"
               >
-                <option value="2026-11-23">23-Nov-2026 (Today)</option>
-                <option value="2026-11-20">20-Nov-2026 (Friday)</option>
-                <option value="2026-11-18">18-Nov-2026</option>
+                {recentSettlementDates.map((d) => (
+                  <option key={d} value={d}>
+                    {formatExpiryDisplay(d)}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

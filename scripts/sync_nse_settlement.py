@@ -378,30 +378,76 @@ def update_typescript_verified_data(date_str, spot_price, spot_change, spot_chan
         f.write(ts_chunk)
     print(f"Appended {var_name} and VERIFIED_MARKET_CLOSE_{date_ident} to {ts_file}")
 
-def git_auto_push(date_str):
-    """Automatically git commit and push changes directly without relying on PowerShell"""
+def git_auto_push(date_str, payload=None, ts_args=None):
+    """Automatically resolve any upstream settlement divergence, commit, and push changes."""
     print("\n[Git Auto-Push] Checking git status and preparing push...")
     import subprocess
+    latest_path = 'public/data/latest_settlement.json'
+    dated_path = f'public/data/settlement_{date_str}.json'
+    ts_file = 'src/data/verifiedMarketData.ts'
+
     try:
-        # 0. Guard against any prior stuck rebase/detached HEAD so commits always land on main
-        if os.path.exists('.git/rebase-merge') or os.path.exists('.git/rebase-apply'):
-            print("[Git Auto-Push] Recovering from incomplete git rebase...")
-            subprocess.run(['git', 'rebase', '--abort'], check=False)
+        # Preserve freshly generated JSON contents in memory before cleaning git working tree
+        saved_latest = None
+        saved_dated = None
+        if payload is not None:
+            saved_latest = json.dumps(payload, indent=2)
+            saved_dated = saved_latest
+        else:
+            if os.path.exists(latest_path):
+                with open(latest_path, 'r', encoding='utf-8') as f:
+                    saved_latest = f.read()
+            if os.path.exists(dated_path):
+                with open(dated_path, 'r', encoding='utf-8') as f:
+                    saved_dated = f.read()
+
+        # 0. Abort any stuck rebase/merge from prior failed runs and ensure we are on main
+        for stuck_dir in ('.git/rebase-merge', '.git/rebase-apply'):
+            if os.path.exists(stuck_dir):
+                print("[Git Auto-Push] Recovering from incomplete git rebase...")
+                subprocess.run(['git', 'rebase', '--abort'], check=False)
+        if os.path.exists('.git/MERGE_HEAD'):
+            print("[Git Auto-Push] Recovering from incomplete git merge...")
+            subprocess.run(['git', 'merge', '--abort'], check=False)
         subprocess.run(['git', 'checkout', 'main'], check=False)
 
-        # 1. First pull latest remote commits cleanly
+        # Clean generated files temporarily so git pull/rebase/merge never blocks on dirty generated files
+        subprocess.run(['git', 'checkout', '--', 'public/data/', ts_file], capture_output=True, check=False)
+        is_tracked_dated = subprocess.run(['git', 'ls-files', '--error-unmatch', dated_path], capture_output=True).returncode == 0
+        if not is_tracked_dated and os.path.exists(dated_path):
+            os.remove(dated_path)
+
+        # 1. Fetch & integrate origin/main safely (preserving local code commits)
         print("[Git Auto-Push] Fetching and syncing latest remote state from origin main...")
+        subprocess.run(['git', 'fetch', 'origin', 'main'], check=True)
         pull_res = subprocess.run(['git', 'pull', '--rebase', '--autostash', 'origin', 'main'], capture_output=True, text=True)
         if pull_res.returncode != 0:
-            print(f"[Git Auto-Push] Rebase conflict detected, resetting rebase state safely...")
+            print("[Git Auto-Push] Rebase conflict on automated files; merging cleanly with origin/main...")
             subprocess.run(['git', 'rebase', '--abort'], check=False)
-            subprocess.run(['git', 'pull', '--no-rebase', '-X', 'theirs', 'origin', 'main'], check=False)
+            merge_res = subprocess.run(['git', 'merge', '--no-edit', '-X', 'ours', 'origin/main'], capture_output=True, text=True)
+            if merge_res.returncode != 0:
+                print(f"[Git Auto-Push] Merge conflict fallback failed: {merge_res.stderr}")
+                subprocess.run(['git', 'merge', '--abort'], check=False)
+                return False
+
+        # Re-write freshly fetched settlement files and idempotently update TypeScript dataset
+        os.makedirs('public/data', exist_ok=True)
+        if saved_latest is not None:
+            with open(latest_path, 'w', encoding='utf-8') as f:
+                f.write(saved_latest)
+        if saved_dated is not None:
+            with open(dated_path, 'w', encoding='utf-8') as f:
+                f.write(saved_dated)
+        if ts_args is not None:
+            try:
+                update_typescript_verified_data(**ts_args)
+            except Exception as ts_err:
+                print(f"Notice re-applying TS dataset: {ts_err}")
 
         # 2. Stage updated settlement files
         subprocess.run(['git', 'add', 'public/data/', 'src/data/'], check=True)
         diff_res = subprocess.run(['git', 'diff', '--staged', '--name-only'], capture_output=True, text=True, check=True)
         if not diff_res.stdout.strip():
-            # Still check if local main is ahead of origin/main and needs pushing
             ahead_res = subprocess.run(['git', 'rev-list', '--count', 'origin/main..main'], capture_output=True, text=True)
             if ahead_res.returncode == 0 and int(ahead_res.stdout.strip() or '0') > 0:
                 print("[Git Auto-Push] Local commits ahead of origin/main; pushing now...")
@@ -409,6 +455,8 @@ def git_auto_push(date_str):
                 if push_res.returncode == 0:
                     print("[Git Auto-Push] SUCCESS: Pushed to GitHub! Vercel is now deploying automatically.")
                     return True
+                print(f"[Git Auto-Push] Push failed: {push_res.stderr}")
+                return False
             print("[Git Auto-Push] No staged changes. Everything already up to date on GitHub!")
             return True
 
@@ -416,15 +464,18 @@ def git_auto_push(date_str):
         print(f"[Git Auto-Push] Committing: {commit_msg}")
         subprocess.run(['git', 'commit', '-m', commit_msg], check=True)
 
-        # 3. Pull rebase once more in case another commit arrived while processing
-        retry_pull = subprocess.run(['git', 'pull', '--rebase', 'origin', 'main'], capture_output=True, text=True)
-        if retry_pull.returncode != 0:
-            subprocess.run(['git', 'rebase', '--abort'], check=False)
-            subprocess.run(['git', 'pull', '--no-rebase', '-X', 'ours', 'origin', 'main'], check=False)
-
-        # 4. Push to origin main
+        # 3. Push to origin main (with one retry after pull if remote raced ahead during commit)
         print("[Git Auto-Push] Pushing to origin main...")
         push_res = subprocess.run(['git', 'push', 'origin', 'main'], capture_output=True, text=True)
+        if push_res.returncode != 0:
+            print("[Git Auto-Push] Remote updated during sync; integrating and retrying push...")
+            subprocess.run(['git', 'fetch', 'origin', 'main'], check=False)
+            retry_rebase = subprocess.run(['git', 'pull', '--rebase', 'origin', 'main'], capture_output=True, text=True)
+            if retry_rebase.returncode != 0:
+                subprocess.run(['git', 'rebase', '--abort'], check=False)
+                subprocess.run(['git', 'merge', '--no-edit', '-X', 'ours', 'origin/main'], check=False)
+            push_res = subprocess.run(['git', 'push', 'origin', 'main'], capture_output=True, text=True)
+
         if push_res.returncode == 0:
             print("[Git Auto-Push] SUCCESS: Pushed to GitHub! Vercel is now deploying automatically.")
             return True
@@ -555,23 +606,26 @@ def main():
     print(f"Saved: {dated_path}")
 
     # 4. Also update TypeScript verifiedMarketData.ts for code-level resilience
+    ts_args = {
+        'date_str': date_str,
+        'spot_price': spot_price,
+        'spot_change': spot_change,
+        'spot_change_pct': spot_change_pct,
+        'prev_close': prev_close,
+        'expiry': expiry,
+        'rows': processed_rows,
+    }
     try:
-        update_typescript_verified_data(
-            date_str=date_str,
-            spot_price=spot_price,
-            spot_change=spot_change,
-            spot_change_pct=spot_change_pct,
-            prev_close=prev_close,
-            expiry=expiry,
-            rows=processed_rows
-        )
+        update_typescript_verified_data(**ts_args)
     except Exception as ts_err:
         print(f"Notice updating verifiedMarketData.ts: {ts_err}")
 
     print("=== Automated NSE Settlement Sync Completed Successfully! ===")
 
     if args.auto_push:
-        git_auto_push(date_str)
+        ok = git_auto_push(date_str, payload=payload, ts_args=ts_args)
+        if not ok:
+            sys.exit(1)
 
 if __name__ == '__main__':
     main()

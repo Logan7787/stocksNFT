@@ -94,13 +94,14 @@ async function fetchBhavcopyFromNse(dateStr: string): Promise<{ csv: string; fil
   const urlUdiff = `https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_${dateCompact}_F_0000.csv.zip`;
 
   const headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': '*/*',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
     'Referer': 'https://www.nseindia.com/',
   };
 
   try {
-    const res = await fetch(urlUdiff, { headers });
+    const res = await fetch(urlUdiff, { headers, signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const buffer = Buffer.from(await res.arrayBuffer());
       const zip = new AdmZip(buffer);
@@ -120,13 +121,13 @@ async function fetchBhavcopyFromNse(dateStr: string): Promise<{ csv: string; fil
   // Classic bhavcopy fallback
   const d = new Date(dateStr);
   const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  const dayStr = String(d.getDate()).padStart(2, '0');
-  const monStr = months[d.getMonth()];
-  const yearStr = d.getFullYear();
-  const urlClassic = `https://nsearchives.nseindia.com/archives/fo/bhav/fo${dayStr}${monStr}${yearStr}bhav.csv.zip`;
+  const dayStr = String(d.getUTCDate()).padStart(2, '0');
+  const monStr = months[d.getUTCMonth()];
+  const yearStr = d.getUTCFullYear();
+  const urlClassic = `https://archives.nseindia.com/content/historical/DERIVATIVES/${yearStr}/${monStr}/fo${dayStr}${monStr}${yearStr}bhav.csv.zip`;
 
   try {
-    const res = await fetch(urlClassic, { headers });
+    const res = await fetch(urlClassic, { headers, signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const buffer = Buffer.from(await res.arrayBuffer());
       const zip = new AdmZip(buffer);
@@ -247,12 +248,16 @@ export default async function handler(req: any, res: any) {
 
           const entry = strikeMap.get(strike)!;
           const optType = (row.OptnTp || row.OPTION_TYP || '').trim().toUpperCase();
-          const cls = parseFloat(row.SttlmPric || row.ClsPric || row.CLOSE || '0') || 0;
-          const pcls = parseFloat(row.PrvsClsgPric || row.PREV_CL || '0') || cls;
-          const ltp = parseFloat(row.LastPric || row.LTP || '0') || cls;
+          const num = (v?: string) => {
+            const parsed = parseFloat(v || '0');
+            return isNaN(parsed) ? 0 : parsed;
+          };
+          const cls = num(row.ClsPric) || num(row.CLOSE) || num(row.SttlmPric) || num(row.SETTLE_PR) || num(row.LastPric) || num(row.LAST);
+          const pcls = num(row.PrvsClsgPric) || num(row.PREV_CL) || cls;
+          const ltp = num(row.LastPric) || num(row.LTP) || cls;
           const vol = parseInt(row.TtlTradgVol || row.CONTRACTS || '0', 10) || 0;
-          const hgh = parseFloat(row.HghPric || row.HIGH || '0') || cls;
-          const low = parseFloat(row.LwPric || row.LOW || '0') || cls;
+          const hgh = num(row.HghPric) || num(row.HIGH) || cls;
+          const low = num(row.LwPric) || num(row.LOW) || cls;
 
           if (optType === 'CE') {
             entry.call_close = cls;
@@ -344,7 +349,11 @@ export default async function handler(req: any, res: any) {
 
     if (fs.existsSync(fallbackPath)) {
       const data = JSON.parse(fs.readFileSync(fallbackPath, 'utf8'));
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+      const isExactFallback = data?.date === targetDate;
+      res.setHeader(
+        'Cache-Control',
+        isExactFallback ? 'public, s-maxage=300, stale-while-revalidate=3600' : 'no-store, max-age=0'
+      );
       return sendJson(res, 200, {
         ...data,
         success: true,
