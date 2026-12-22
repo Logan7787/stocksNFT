@@ -15,7 +15,65 @@ import io
 import csv
 import datetime
 import argparse
-import requests
+
+try:
+    import requests  # type: ignore
+except ImportError:
+    import gzip
+    import zlib
+    import urllib.request
+    import urllib.error
+    import http.cookiejar
+
+    class _UrllibResponse:
+        def __init__(self, status_code, content):
+            self.status_code = status_code
+            self.content = content
+
+        @property
+        def text(self):
+            return self.content.decode('utf-8', errors='ignore')
+
+        def json(self):
+            return json.loads(self.text)
+
+    class _UrllibSession:
+        def __init__(self):
+            self.headers = {}
+            self._jar = http.cookiejar.CookieJar()
+            self._opener = urllib.request.build_opener(
+                urllib.request.HTTPCookieProcessor(self._jar)
+            )
+
+        def get(self, url, headers=None, timeout=20):
+            req_headers = {**self.headers, **(headers or {})}
+            # Avoid Brotli ('br') in stdlib fallback since urllib only decodes gzip/deflate natively
+            if 'Accept-Encoding' in req_headers:
+                req_headers['Accept-Encoding'] = 'gzip, deflate'
+            req = urllib.request.Request(url, headers=req_headers, method='GET')
+            try:
+                with self._opener.open(req, timeout=timeout) as resp:
+                    raw = resp.read()
+                    enc = (resp.headers.get('Content-Encoding') or '').lower()
+                    if 'gzip' in enc:
+                        raw = gzip.decompress(raw)
+                    elif 'deflate' in enc:
+                        try:
+                            raw = zlib.decompress(raw)
+                        except zlib.error:
+                            raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+                    return _UrllibResponse(resp.getcode(), raw)
+            except urllib.error.HTTPError as err:
+                return _UrllibResponse(err.code, err.read() or b'')
+
+    class _RequestsFallbackModule:
+        Session = _UrllibSession
+
+        @staticmethod
+        def get(url, headers=None, timeout=20):
+            return _UrllibSession().get(url, headers=headers, timeout=timeout)
+
+    requests = _RequestsFallbackModule()  # type: ignore
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
